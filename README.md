@@ -44,3 +44,5 @@ The `aerodecay.experiments` package runs reproducible full-feature and orbital-o
 Trained model versions can be registered with private artifacts, dataset lineage, metrics, and controlled activation. The authenticated read API is documented in [docs/api/models.md](docs/api/models.md).
 
 Asynchronous, resource-limited training jobs run through Celery and Redis, with the Django API handling authorization and lifecycle state. See [docs/api/training-jobs.md](docs/api/training-jobs.md).
+
+Authenticated inference runs active owned MLP versions using their saved training scaler, validates artifact integrity, and stores private prediction history. See [docs/api/predictions.md](docs/api/predictions.md).

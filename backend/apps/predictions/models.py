@@ -32,6 +32,7 @@ class ModelVersion(models.Model):
     horizon_hours = models.PositiveSmallIntegerField()
     feature_set = models.CharField(max_length=16, choices=FeatureSet.choices)
     architecture = models.JSONField(default=dict)
+    preprocessing = models.JSONField(blank=True, default=dict)
     training_config = models.JSONField(default=dict)
     training_metrics = models.JSONField(default=dict)
     validation_metrics = models.JSONField(default=dict)
@@ -79,3 +80,31 @@ class ModelVersion(models.Model):
 
     def __str__(self):
         return f"{self.name} v{self.version} ({self.horizon_hours}h)"
+
+
+class PredictionRecord(models.Model):
+    public_id = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
+    owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="predictions")
+    model_version = models.ForeignKey(ModelVersion, on_delete=models.PROTECT, related_name="predictions")
+    input_features = models.JSONField()
+    predicted_delta_a_km = models.FloatField()
+    horizon_hours = models.PositiveSmallIntegerField()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ("-created_at",)
+        indexes = [models.Index(fields=("owner", "-created_at"), name="prediction_owner_created_idx")]
+        constraints = [
+            models.CheckConstraint(condition=models.Q(horizon_hours__in=(24, 72, 168)), name="prediction_horizon_supported"),
+        ]
+
+    def clean(self):
+        super().clean()
+        if self.model_version_id and self.owner_id != self.model_version.owner_id:
+            raise ValidationError({"model_version": "Prediction and model must have the same owner."})
+        if self.model_version_id and self.horizon_hours != self.model_version.horizon_hours:
+            raise ValidationError({"horizon_hours": "Prediction horizon must match the selected model."})
+
+    def save(self, *args, **kwargs):
+        self.full_clean()
+        return super().save(*args, **kwargs)

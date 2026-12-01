@@ -111,6 +111,11 @@ def run_training_job(self, job_id: int) -> dict:
                     horizon_hours=current.dataset.horizon_hours,
                     feature_set=current.feature_set,
                     architecture={"input_size": len(prepared.feature_names), "hidden_sizes": [32, 16], "output_size": 1},
+                    preprocessing={
+                        "feature_names": list(prepared.feature_names),
+                        "mean": [float(value) for value in prepared.scaler.mean],
+                        "scale": [float(value) for value in prepared.scaler.scale],
+                    },
                     training_config=current.configuration,
                     training_metrics=_clean_metrics(train_report.metrics),
                     validation_metrics=_clean_metrics(validation_report.metrics),

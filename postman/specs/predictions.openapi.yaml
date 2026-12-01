@@ -1,0 +1,164 @@
+openapi: 3.1.0
+info:
+  title: AeroDK Predictions API
+  version: 1.0.0
+  description: Authenticated model inference and owner-scoped prediction history.
+servers:
+  - url: /api/v1
+security:
+  - bearerAuth: []
+paths:
+  /predictions/:
+    post:
+      operationId: createPrediction
+      summary: Estimate semi-major-axis change using an active owned model
+      description: >-
+        Feature keys must exactly match the selected model's stored preprocessing
+        feature names. Inference applies the training-fitted scaler and verifies
+        the private artifact checksum. Estimates are not guaranteed measurements
+        and prediction uncertainty is not calibrated.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PredictionRequest'
+            example:
+              model_version: 9fe9a1c7-c7fd-452d-999d-d23c5ba0dcac
+              features:
+                altitude_km: 400.0
+                eccentricity: 0.001
+                inclination_deg: 51.6
+                raan_deg: 20.0
+                mean_motion_rev_per_day: 15.2
+                bstar: 0.00001
+                f107_sfu: 120.0
+                ap_index: 4.0
+                historical_mean_motion_delta_rev_per_day: 0.0001
+                hours_since_previous_tle: 24.0
+      responses:
+        '201':
+          description: Prediction computed and persisted.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PredictionRecord'
+        '400':
+          description: Invalid request, unavailable model, or feature-key mismatch.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '401':
+          description: Authentication required.
+        '429':
+          description: Per-account request limit exceeded.
+        '503':
+          description: Registered model artifact failed verification or loading.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+    get:
+      operationId: listPredictions
+      summary: List the authenticated user's prediction history
+      responses:
+        '200':
+          description: Private records belonging to the authenticated user.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/PredictionRecord'
+        '401':
+          description: Authentication required.
+  /predictions/{public_id}/:
+    get:
+      operationId: retrievePrediction
+      summary: Retrieve one owned prediction record
+      parameters:
+        - name: public_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Prediction record belonging to the authenticated user.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PredictionRecord'
+        '401':
+          description: Authentication required.
+        '404':
+          description: Record does not exist or belongs to another user.
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    PredictionRequest:
+      type: object
+      additionalProperties: false
+      required: [model_version, features]
+      properties:
+        model_version:
+          type: string
+          format: uuid
+          description: Public UUID of an active model version owned by the caller.
+        features:
+          type: object
+          minProperties: 1
+          additionalProperties:
+            type: number
+            description: Must be finite; feature names must exactly match the selected model.
+    PredictionRecord:
+      type: object
+      required: [public_id, model_version, estimate, units, horizon_hours, input_features, scientific_notice, created_at]
+      properties:
+        public_id:
+          type: string
+          format: uuid
+        model_version:
+          type: string
+          format: uuid
+        estimate:
+          type: number
+          description: Estimated change in semi-major axis over the selected horizon, in kilometers.
+        units:
+          const: km
+        horizon_hours:
+          type: integer
+          enum: [24, 72, 168]
+        input_features:
+          type: object
+          additionalProperties:
+            type: number
+        scientific_notice:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+    ApiError:
+      type: object
+      properties:
+        error:
+          type: object
+          required: [code, message, details]
+          properties:
+            code:
+              type: string
+            message:
+              type: string
+            details:
+              oneOf:
+                - type: object
+                  additionalProperties: true
+                - type: array
+                  items: {}
+                - type: 'null'

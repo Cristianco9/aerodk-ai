@@ -165,6 +165,7 @@ REST_FRAMEWORK = {
         "register": "5/hour",
         "datasets": "10/hour",
         "training_jobs": "5/hour",
+        "predictions": "60/hour",
     },
 }
 

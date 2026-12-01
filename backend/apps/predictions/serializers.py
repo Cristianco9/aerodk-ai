@@ -1,6 +1,9 @@
+import math
+
 from rest_framework import serializers
 
-from .models import ModelVersion
+from aerodecay.data.preprocessing import FEATURE_COLUMNS, ORBITAL_FEATURE_COLUMNS
+from .models import ModelVersion, PredictionRecord
 
 
 class ModelVersionSerializer(serializers.ModelSerializer):
@@ -8,8 +11,66 @@ class ModelVersionSerializer(serializers.ModelSerializer):
         model = ModelVersion
         fields = (
             "id", "public_id", "name", "version", "dataset", "dataset_version",
-            "dataset_fingerprint", "horizon_hours", "feature_set", "architecture",
+            "dataset_fingerprint", "horizon_hours", "feature_set", "architecture", "preprocessing",
             "training_config", "training_metrics", "validation_metrics", "test_metrics",
             "artifact_sha256", "is_active", "created_at",
         )
+        read_only_fields = fields
+
+
+class PredictionRequestSerializer(serializers.Serializer):
+    model_version = serializers.UUIDField()
+    features = serializers.DictField(child=serializers.JSONField())
+
+    def validate(self, attributes):
+        request = self.context["request"]
+        try:
+            model = ModelVersion.objects.get(
+                public_id=attributes["model_version"], owner=request.user, is_active=True
+            )
+        except ModelVersion.DoesNotExist as exc:
+            raise serializers.ValidationError({"model_version": "An active model version was not found."}) from exc
+        expected_names = FEATURE_COLUMNS if model.feature_set == ModelVersion.FeatureSet.FULL else ORBITAL_FEATURE_COLUMNS
+        names = model.preprocessing.get("feature_names") if isinstance(model.preprocessing, dict) else None
+        if names != list(expected_names):
+            raise serializers.ValidationError({"model_version": "Selected model has no usable preprocessing metadata."})
+        features = attributes["features"]
+        missing = set(names) - set(features)
+        extra = set(features) - set(names)
+        if missing or extra:
+            raise serializers.ValidationError({
+                "features": {
+                    "missing": sorted(missing),
+                    "unexpected": sorted(extra),
+                }
+            })
+        for name, value in features.items():
+            if isinstance(value, bool) or not isinstance(value, (int, float)):
+                raise serializers.ValidationError({"features": {name: "Each feature must be a finite JSON number."}})
+            try:
+                number = float(value)
+            except (OverflowError, ValueError) as exc:
+                raise serializers.ValidationError({"features": {name: "Each feature must be a finite JSON number."}}) from exc
+            if not math.isfinite(number):
+                raise serializers.ValidationError({"features": {name: "Each feature must be a finite JSON number."}})
+            features[name] = number
+        attributes["model_version"] = model
+        return attributes
+
+
+class PredictionRecordSerializer(serializers.ModelSerializer):
+    model_version = serializers.UUIDField(source="model_version.public_id", read_only=True)
+    estimate = serializers.FloatField(source="predicted_delta_a_km", read_only=True)
+    units = serializers.SerializerMethodField()
+    scientific_notice = serializers.SerializerMethodField()
+
+    def get_units(self, instance):
+        return "km"
+
+    def get_scientific_notice(self, instance):
+        return "Model estimate only; not a guaranteed orbital measurement. Prediction uncertainty is not calibrated."
+
+    class Meta:
+        model = PredictionRecord
+        fields = ("public_id", "model_version", "estimate", "units", "horizon_hours", "input_features", "scientific_notice", "created_at")
         read_only_fields = fields
