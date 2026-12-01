@@ -4,6 +4,8 @@ from .models import DailySpaceWeather
 
 
 class DailySpaceWeatherSerializer(serializers.ModelSerializer):
+    ap_index = serializers.DecimalField(max_digits=5, decimal_places=1, coerce_to_string=False)
+
     class Meta:
         model = DailySpaceWeather
         fields = (
@@ -19,7 +21,7 @@ class DailySpaceWeatherSerializer(serializers.ModelSerializer):
 
     def validate_ap_index(self, value):
         if not 0 <= value <= 400:
-            raise serializers.ValidationError("Ap index must be between 0 and 400.")
+            raise serializers.ValidationError("Ap index must be between 0 and 400, with up to one decimal place.")
         return value
 
     def validate(self, attrs):

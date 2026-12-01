@@ -1,10 +1,12 @@
 # Space weather API
 
 This module stores daily space weather inputs that can later be aligned with
-orbital observations and dataset windows. It currently accepts curated daily
-records; downloading, parsing, and reconciliation of NOAA source files belongs to
-a future ingestion pipeline. Every record preserves the source label and optional
-source URL.
+orbital observations and dataset windows. Staff can add curated records through
+the API or bulk-import observed daily values from a local CelesTrak Space Weather
+CSV file. The importer preserves source metadata and accepts only rows whose
+`F10.7_DATA_TYPE` is `OBS`; interpolated and predicted values are excluded from
+the historical observation table. It does not fetch remote data or reconcile
+revisions automatically.
 
 ## Endpoints
 
@@ -30,11 +32,34 @@ The list accepts `date_after` and `date_before` filters in `YYYY-MM-DD` format.
 }
 ```
 
-`f107_sfu` is a positive decimal in solar flux units. `ap_index` is an integer
-between 0 and 400. One record per date and source is allowed. F10.7 and Ap are
-stored as supplied; this endpoint does not infer daily averaging conventions,
-backfill missing values, or align timestamps to individual TLE epochs. Those
-choices must be made explicitly by the subsequent ingestion and dataset modules.
+## Import a CelesTrak CSV file
+
+Download the CSV from [CelesTrak Space Weather Data](https://celestrak.org/SpaceData/)
+and mount the original file into the backend container. Its documented CSV format
+includes `DATE`, `AP_AVG`, `F10.7_OBS`, and `F10.7_DATA_TYPE`. Use a dry run to
+review the file digest and import counts before writing records:
+
+```sh
+docker compose exec backend python manage.py import_space_weather /data/SW-All.csv \
+  --from-date 2020-01-01 \
+  --dry-run
+```
+
+Omit `--dry-run` after reviewing the report. The command defaults to the source
+label `CelesTrak SW CSV` and a source reference to `SW-All.csv`; override either
+when using an archive or alternate source. A rerun skips dates already stored for
+that source and never overwrites historical values. The printed SHA-256 digest is
+for a separate provenance log; preserve the raw file and its digest with the
+experiment or dataset record.
+
+`f107_sfu` is a positive decimal in solar flux units. `ap_index` is a decimal
+between 0 and 400 with one fractional digit. The CelesTrak `AP_AVG` field is the
+arithmetic average of eight 3-hour Ap values; its fractional precision is
+preserved. The importer uses `F10.7_OBS` (observed flux, not the 1-AU adjusted
+series) and `AP_AVG`, and skips non-`OBS` flux qualifiers and missing values. The
+API accepts curated source-specific daily values and does not infer a source's
+daily averaging convention, backfill missing values, or align timestamps to
+individual TLE epochs. One record per date and source is allowed.
 
 Space weather indices are empirical input data, not direct atmospheric density or
 drag measurements. Their presence does not by itself establish a causal relation

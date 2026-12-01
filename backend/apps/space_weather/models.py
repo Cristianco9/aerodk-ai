@@ -7,7 +7,7 @@ class DailySpaceWeather(models.Model):
 
     observation_date = models.DateField()
     f107_sfu = models.DecimalField(max_digits=7, decimal_places=2)
-    ap_index = models.PositiveSmallIntegerField()
+    ap_index = models.DecimalField(max_digits=5, decimal_places=1)
     source = models.CharField(max_length=64, default="NOAA SWPC")
     source_reference = models.URLField(max_length=500, blank=True)
     imported_by = models.ForeignKey(
@@ -27,7 +27,10 @@ class DailySpaceWeather(models.Model):
                 name="unique_space_weather_date_source",
             ),
             models.CheckConstraint(condition=models.Q(f107_sfu__gt=0), name="space_weather_f107_positive"),
-            models.CheckConstraint(condition=models.Q(ap_index__lte=400), name="space_weather_ap_range"),
+            models.CheckConstraint(
+                condition=models.Q(ap_index__gte=0, ap_index__lte=400),
+                name="space_weather_ap_range",
+            ),
         ]
         indexes = [models.Index(fields=("observation_date",), name="space_weather_date_idx")]
 
