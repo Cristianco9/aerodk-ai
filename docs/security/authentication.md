@@ -10,7 +10,7 @@
 
 ## Token and access controls
 
-Access tokens last 10 minutes. Refresh tokens last one day, rotate on use, and are stored in Django SimpleJWT's blacklist tables after rotation or logout. Login, refresh, logout, and registration endpoints have scoped DRF rate limits. Passwords are write-only, validated with Django's configured password validators, and stored through Django's password hashing APIs.
+Access tokens last 10 minutes. Refresh tokens last one day, rotate on use, and are stored in Django SimpleJWT's blacklist tables after rotation or logout. Login, refresh, logout, registration, dataset upload, prediction, and training submission endpoints have scoped DRF rate limits. Production stores throttle counters in Redis database 2 so Gunicorn workers share them. These application quotas reduce routine abuse and costly submissions, but DRF throttling is approximate under concurrency and is not a substitute for edge-level denial-of-service protection. Passwords are write-only, validated with Django's configured password validators, and stored through Django's password hashing APIs.
 
 The API authenticates protected routes with bearer JWTs. The Django admin continues to use Django's session authentication. The Next.js BFF keeps access and refresh tokens in HttpOnly, SameSite cookies and does not store tokens in browser localStorage. Production deployments must enable Secure cookies and serve the frontend over HTTPS. The BFF proxies authenticated requests without exposing token values to client JavaScript.
 

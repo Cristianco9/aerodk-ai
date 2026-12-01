@@ -36,6 +36,8 @@ The backend health check probes `/health/` over the private container network. F
 
 Production settings reject empty or placeholder secrets, missing host configuration, and non-PostgreSQL database URLs. They enable secure cookies, SSL redirects, HSTS, content-type sniffing protection, frame denial, and WhiteNoise's compressed manifest storage. HSTS preload is deliberately disabled until every subdomain is confirmed HTTPS-only. `/api/` and `/health/` are exempt from Django's SSL redirect because the private BFF-to-backend and health-check connections use the internal HTTP network; the public proxy must enforce HTTPS before routing external traffic. Django trusts `X-Forwarded-Proto` only for deciding whether a proxied request is secure.
 
+Scoped API throttle counters use Redis database 2, separate from the Celery broker (database 0) and result backend (database 1). This lets production Gunicorn workers share counters; `REDIS_CACHE_URL` can point to a protected external Redis endpoint when required. The configured quotas are best-effort application controls, not edge-level denial-of-service protection.
+
 The BFF compares POST `Origin` values to `APP_ORIGIN`, avoiding dependence on internal request URLs when TLS terminates before Next.js. `APP_ORIGIN` must exactly describe the public site origin. `AUTH_COOKIE_SECURE` is always enabled by this overlay.
 
 Gunicorn access logs include method, path without query parameters, response status, and duration. They omit request bodies, query strings, and client IP addresses. Application logs go to container output. Configure host-level collection and access controls for retained logs.

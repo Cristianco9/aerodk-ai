@@ -1,5 +1,15 @@
 from .base import *  # noqa: F403
 
+# DRF's scoped throttles use Django's default cache. Keep counters shared by
+# Gunicorn workers and across backend replicas instead of per-process memory.
+CACHES = {
+    "default": {
+        "BACKEND": "django.core.cache.backends.redis.RedisCache",
+        "LOCATION": env("REDIS_CACHE_URL", default="redis://redis:6379/2"),
+        "KEY_PREFIX": "aerodk-production",
+    },
+}
+
 DEBUG = False
 if not env("SECRET_KEY", default="").strip() or SECRET_KEY.lower().startswith("replace-me"):
     raise RuntimeError("Set a unique SECRET_KEY before starting production.")
