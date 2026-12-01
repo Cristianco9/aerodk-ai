@@ -136,6 +136,12 @@ STATIC_URL = 'static/'
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 AUTH_USER_MODEL = "users.User"
 
+MEDIA_ROOT = env("MEDIA_ROOT", default=BASE_DIR.parent / "private_media")
+MAX_DATASET_UPLOAD_BYTES = 5 * 1024 * 1024
+MAX_DATASET_ROWS = 50_000
+DATA_UPLOAD_MAX_MEMORY_SIZE = MAX_DATASET_UPLOAD_BYTES + 256 * 1024
+FILE_UPLOAD_MAX_MEMORY_SIZE = 1024 * 1024
+
 
 REST_FRAMEWORK = {
     "DEFAULT_PERMISSION_CLASSES": [
@@ -154,6 +160,7 @@ REST_FRAMEWORK = {
     "DEFAULT_THROTTLE_RATES": {
         "auth": "10/minute",
         "register": "5/hour",
+        "datasets": "10/hour",
     },
 }
 

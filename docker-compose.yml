@@ -27,6 +27,8 @@ services:
     env_file:
       - path: .env
         required: false
+    volumes:
+      - dataset_uploads:/app/private_media
     environment:
       SECRET_KEY: ${SECRET_KEY:-development-only-secret-key-change-before-sharing}
       DEBUG: ${DEBUG:-True}
@@ -49,6 +51,7 @@ services:
 
 volumes:
   postgres_data:
+  dataset_uploads:
 
 networks:
   backend_network:
