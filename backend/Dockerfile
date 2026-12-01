@@ -6,6 +6,8 @@ ENV PYTHONUNBUFFERED=1
 
 WORKDIR /app
 
+RUN apt-get update && apt-get install -y --no-install-recommends libpq5 && rm -rf /var/lib/apt/lists/*
+
 COPY backend/requirements/ /app/requirements/
 
 RUN pip install --no-cache-dir \
@@ -13,8 +15,6 @@ RUN pip install --no-cache-dir \
 
 COPY backend/ /app/
 
-COPY ml/ /app/ml/
-
 EXPOSE 8000
 
-CMD ["python", "manage.py", "runserver", "0.0.0.0:8000"]
+CMD ["sh", "-c", "python manage.py migrate --noinput && python manage.py runserver 0.0.0.0:8000"]
