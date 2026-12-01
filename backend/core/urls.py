@@ -12,10 +12,12 @@ from .views import ApiIndexView
 
 from apps.satellites.views import SatelliteViewSet
 from apps.orbital_data.views import TLEObservationViewSet
+from apps.space_weather.views import DailySpaceWeatherViewSet
 
 router = SimpleRouter()
 router.register("satellites", SatelliteViewSet, basename="satellite")
 router.register("orbital-data", TLEObservationViewSet, basename="orbital-data")
+router.register("space-weather", DailySpaceWeatherViewSet, basename="space-weather")
 
 urlpatterns = [
     path("", ApiIndexView.as_view(), name="api-v1-index"),
