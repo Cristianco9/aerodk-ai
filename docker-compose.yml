@@ -96,6 +96,23 @@ services:
     networks:
       - backend_network
 
+  frontend:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      AUTH_COOKIE_SECURE: ${AUTH_COOKIE_SECURE:-false}
+      DJANGO_API_URL: http://backend:8000/api/v1
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:3000:3000"
+    networks:
+      - backend_network
+
 volumes:
   postgres_data:
   dataset_uploads:
