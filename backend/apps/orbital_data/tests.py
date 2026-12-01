@@ -1,6 +1,12 @@
+from io import StringIO
+from pathlib import Path
+import tempfile
+
 from django.contrib.auth import get_user_model
+from django.core.management import call_command
 from django.test import TestCase
 from rest_framework.test import APIClient
+from apps.orbital_data.models import TLEObservation
 
 from apps.satellites.models import Satellite
 from .tle import TLEValidationError, parse_tle
@@ -90,3 +96,59 @@ class TLEObservationApiTests(TestCase):
         duplicate = client.post("/api/v1/orbital-data/", self.payload, format="json")
         self.assertEqual(first.status_code, 201, first.data)
         self.assertEqual(duplicate.status_code, 400)
+
+
+class TLEImportCommandTests(TestCase):
+    def setUp(self):
+        self.satellite = Satellite.objects.create(norad_catalog_id=25544, name="ISS")
+        self.line1, self.line2 = valid_tle()
+        self.temp_dir = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp_dir.cleanup)
+        self.path = Path(self.temp_dir.name) / "catalog.tle"
+
+    def run_import(self, *args):
+        output = StringIO()
+        call_command("import_tle", str(self.path), *args, stdout=output)
+        return output.getvalue()
+
+    def test_imports_named_tle_records_and_skips_repeated_epochs(self):
+        self.path.write_text(
+            f"ISS (ZARYA)\n{self.line1}\n{self.line2}\n\n{self.line1}\n{self.line2}\n",
+            encoding="ascii",
+        )
+        output = self.run_import("--source", "CelesTrak", "--source-reference", "https://celestrak.org/")
+
+        self.assertIn("records=2, ready=1, imported=1, duplicates=1", output)
+        observation = TLEObservation.objects.get()
+        self.assertEqual(observation.satellite, self.satellite)
+        self.assertEqual(observation.source, "CelesTrak")
+        self.assertEqual(observation.source_reference, "https://celestrak.org/")
+
+        repeated = self.run_import()
+        self.assertIn("imported=0, duplicates=2", repeated)
+        self.assertEqual(TLEObservation.objects.count(), 1)
+
+    def test_dry_run_reports_validation_without_persisting(self):
+        self.path.write_text(f"{self.line1}\n{self.line2}\n", encoding="ascii")
+        output = self.run_import("--dry-run")
+
+        self.assertIn("TLE dry run complete: records=1, ready=1, imported=0", output)
+        self.assertEqual(TLEObservation.objects.count(), 0)
+
+    def test_import_reports_unknown_satellites_and_malformed_pairs(self):
+        unknown1 = "1 25545" + self.line1[7:]
+        unknown2 = "2 25545" + self.line2[7:]
+        unknown1 = unknown1[:68] + tle_checksum(unknown1)
+        unknown2 = unknown2[:68] + tle_checksum(unknown2)
+        malformed = self.line1[:68] + str((int(self.line1[-1]) + 1) % 10)
+        self.path.write_text(
+            f"{unknown1}\n{unknown2}\n{malformed}\n{self.line2}\n",
+            encoding="ascii",
+        )
+        output = StringIO()
+        errors = StringIO()
+        call_command("import_tle", str(self.path), stdout=output, stderr=errors)
+
+        self.assertIn("unknown_satellites=1, malformed=1", output.getvalue())
+        self.assertIn("no satellite catalog entry", errors.getvalue())
+        self.assertEqual(TLEObservation.objects.count(), 0)

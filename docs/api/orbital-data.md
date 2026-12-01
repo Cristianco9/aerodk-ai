@@ -43,6 +43,24 @@ that estimate. These are derived from TLE mean elements, not precise instantaneo
 measurements or operational orbit propagation. They do not account for the full
 perturbation model used to generate or propagate a TLE.
 
-Raw TLE pairs are retained so calculations can be reproduced. Current API ingestion
-accepts one pair at a time; bulk-file parsing, maneuver/discontinuity detection,
-and space-weather alignment are later modules.
+Raw TLE pairs are retained so calculations can be reproduced. The staff API accepts
+one pair at a time. For historical catalogs, staff can use the `import_tle`
+management command to validate a local 2-line or 3-line TLE text file, resolve
+records by NORAD catalog number, skip duplicates, and report malformed or
+unknown-satellite rows. The command prints the source file's SHA-256 digest for the
+operator's provenance log; retain the original file alongside the related dataset
+lineage records. It does not
+download remote data, update the satellite catalog, detect maneuvers or
+discontinuities, or align space weather.
+
+```sh
+docker compose exec backend python manage.py import_tle /data/catalog.tle \
+  --source CelesTrak \
+  --source-reference https://celestrak.org/ \
+  --dry-run
+```
+
+After reviewing the dry-run report, omit `--dry-run` to write validated observations.
+The input file must be mounted into the backend container at the supplied path. Import
+is idempotent for an existing satellite and epoch; the command never overwrites raw
+TLE lines or parsed observations.

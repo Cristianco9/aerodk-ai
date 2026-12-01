@@ -50,3 +50,5 @@ Trained model versions can be registered with private artifacts, dataset lineage
 Asynchronous, resource-limited training jobs run through Celery and Redis, with the Django API handling authorization and lifecycle state. See [docs/api/training-jobs.md](docs/api/training-jobs.md).
 
 Authenticated inference runs active owned MLP versions using their saved training scaler, validates artifact integrity, and stores private prediction history. See [docs/api/predictions.md](docs/api/predictions.md).
+
+Staff can bulk-import historical 2-line or 3-line TLE text catalogs with the `import_tle` management command. It validates raw records, resolves satellites by NORAD catalog number, reports malformed and unknown records, and skips duplicate epochs. See [docs/api/orbital-data.md](docs/api/orbital-data.md) for a dry-run example and source provenance guidance.
