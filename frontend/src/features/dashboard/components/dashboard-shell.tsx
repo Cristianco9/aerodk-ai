@@ -16,7 +16,7 @@ const navigation: NavigationItem[] = [
   { label: "Orbital data", icon: "orbit", href: "/orbital-data" },
   { label: "Space weather", icon: "sun", href: "/space-weather" },
   { label: "Datasets", icon: "database", href: "/datasets" },
-  { label: "Model versions", icon: "layers" },
+  { label: "Model laboratory", icon: "layers", href: "/model-lab" },
   { label: "Predictions", icon: "chart" },
   { label: "Training jobs", icon: "cpu" },
 ] as const;
@@ -155,7 +155,7 @@ export function DashboardShell({ children }: Readonly<{ children?: React.ReactNo
         <header className="topbar">
           <div className="breadcrumb-wrap">
             <button className="mobile-menu-button" aria-label="Open navigation" aria-controls="primary-navigation" aria-expanded={menuOpen} onClick={() => setMenuOpen(true)}><MenuIcon /></button>
-            <div className="breadcrumb">AERODK <span>/</span> <strong>{pathname === "/satellites" ? "SATELLITES" : pathname === "/orbital-data" ? "ORBITAL DATA" : pathname === "/space-weather" ? "SPACE WEATHER" : pathname === "/datasets" ? "DATASETS" : "MISSION DESK"}</strong></div>
+            <div className="breadcrumb">AERODK <span>/</span> <strong>{pathname === "/satellites" ? "SATELLITES" : pathname === "/orbital-data" ? "ORBITAL DATA" : pathname === "/space-weather" ? "SPACE WEATHER" : pathname === "/datasets" ? "DATASETS" : pathname === "/model-lab" ? "MODEL LABORATORY" : "MISSION DESK"}</strong></div>
           </div>
           <div className="topbar-meta"><span className="secure-pill"><span /> SECURE SESSION</span><span className="top-date">{today}</span></div>
         </header>

@@ -1,6 +1,6 @@
 # AeroDK web client
 
-The frontend is a Next.js App Router application. It provides sign-in and registration flows, an authenticated dashboard, a searchable satellite catalog explorer, a TLE orbital history explorer, a daily space weather explorer, and private dataset management. The dashboard shows live record totals where APIs are connected.
+The frontend is a Next.js App Router application. It provides sign-in and registration flows, an authenticated dashboard, a searchable satellite catalog explorer, TLE orbital and daily space weather explorers, private dataset management, and a model laboratory for training jobs and registered model versions. The dashboard shows live record totals where APIs are connected.
 
 ## Run with Compose
 
@@ -36,3 +36,5 @@ The `/orbital-data` view searches the satellite catalog before requesting stored
 The `/space-weather` view plots paginated daily F10.7 flux and Ap records with optional date bounds. It preserves the reported values and source references and does not interpolate missing days or claim the indices are direct atmospheric drag measurements.
 
 The `/datasets` view uploads the versioned AeroDK supervised CSV schema through the BFF. Django remains authoritative for complete CSV validation and private storage. The page includes a valid sample template, owner-scoped dataset list, validation metadata, prediction horizon, and file fingerprint.
+
+The `/model-lab` view queues bounded training jobs from the caller's validated datasets, monitors job states, supports cancellation while queued or running, and displays test-set metrics from owner-visible model versions. The registry view is read-only; activation remains an administrative deployment action. Training results do not expose per-epoch loss history through the current API.

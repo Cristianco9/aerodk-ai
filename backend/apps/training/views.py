@@ -17,6 +17,13 @@ class TrainingJobViewSet(viewsets.GenericViewSet):
     lookup_field = "public_id"
     lookup_url_kwarg = "public_id"
 
+    def get_throttles(self):
+        # Job reads are lightweight status queries; keep the account quota on
+        # operations that enqueue or cancel resource-consuming work.
+        if self.action in {"list", "retrieve"}:
+            return []
+        return super().get_throttles()
+
     def get_queryset(self):
         return TrainingJob.objects.filter(owner=self.request.user).select_related("dataset", "model_version")
 

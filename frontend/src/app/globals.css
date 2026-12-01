@@ -312,12 +312,72 @@ a { color: inherit; text-decoration: none; }
 .dataset-table { min-width: 840px; }
 .dataset-table td:first-child strong { max-width: 300px; }
 .dataset-library > .catalog-table-wrap { border-top: 1px solid #edf0eb; }
+.lab-context-note { display: flex; align-items: start; gap: 9px; margin-bottom: 15px; padding: 12px 14px; border: 1px solid #dbe6d8; border-radius: 9px; color: #6e7c71; background: #edf4e9; font-size: 10px; line-height: 1.55; }
+.lab-context-note strong { color: #405b46; }
+.lab-config-panel, .lab-jobs-panel, .lab-registry-panel { overflow: hidden; margin-bottom: 16px; border: 1px solid var(--line); border-radius: 13px; background: var(--surface); box-shadow: 0 3px 10px rgba(31,54,43,.018); }
+.lab-config-form { display: grid; gap: 14px; padding: 17px 20px 19px; }
+.lab-config-form .field { gap: 7px; }
+.lab-config-form .field > span { color: #586a5e; font-size: 10px; font-weight: 600; }
+.lab-config-form .field input, .lab-config-form .field select { width: 100%; height: 40px; padding: 0 11px; border: 1px solid var(--line-strong); border-radius: 8px; color: #31483a; background: #fff; font: 11px "DM Sans", sans-serif; }
+.lab-dataset-select-row { display: grid; grid-template-columns: minmax(220px, 1fr) auto; align-items: end; gap: 14px; }
+.dataset-page-controls { display: flex; align-items: center; gap: 6px; min-height: 40px; color: #8b978f; font: 8px "DM Mono", monospace; white-space: nowrap; }
+.dataset-page-controls span { margin-right: 4px; }
+.dataset-page-controls button, .lab-refresh-button { min-height: 31px; padding: 0 9px; border: 1px solid var(--line); border-radius: 6px; color: #5d7063; background: white; font-size: 9px; }
+.dataset-page-controls button:hover:not(:disabled), .lab-refresh-button:hover:not(:disabled) { background: #f6f9f4; }
+.dataset-page-controls button:disabled, .lab-refresh-button:disabled { cursor: not-allowed; opacity: .48; }
+.lab-dataset-note { margin: -7px 0 0; color: #75837a; font-size: 9px; }
+.lab-dataset-note strong { color: #4a6d52; }
+.lab-config-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 13px 12px; padding-top: 2px; }
+.lab-submit-row { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding-top: 13px; border-top: 1px solid #edf0eb; }
+.lab-submit-row p { margin: 0; color: #89958d; font-size: 9px; line-height: 1.5; }
+.lab-submit-row .catalog-search-button { min-width: 155px; }
+.lab-load-error { margin: 0; padding: 11px 20px; color: #8c3535; background: #fff7f5; font-size: 10px; }
+.lab-load-error button { margin-left: 5px; border: 0; color: #714735; background: none; font-size: 10px; text-decoration: underline; cursor: pointer; }
+.lab-jobs-panel .catalog-panel-heading, .lab-registry-panel .catalog-panel-heading { align-items: center; }
+.lab-jobs-panel .catalog-panel-heading > button, .lab-registry-panel .catalog-panel-heading > button { flex: 0 0 auto; }
+.lab-job-list, .model-version-list { display: grid; }
+.lab-job-card { display: grid; grid-template-columns: minmax(180px, 1fr) minmax(180px, .65fr) auto; align-items: center; gap: 15px; padding: 15px 19px; border-top: 1px solid #edf0eb; }
+.lab-job-main { min-width: 0; }
+.lab-job-main h3 { margin: 8px 0 4px; overflow: hidden; color: #31483a; font: 700 12px "Manrope", sans-serif; text-overflow: ellipsis; white-space: nowrap; }
+.lab-job-main p { margin: 0; color: #89958d; font-size: 9px; }
+.job-status { display: inline-flex; align-items: center; gap: 6px; color: #76837a; font: 8px "DM Mono", monospace; text-transform: uppercase; }
+.job-status i { width: 6px; height: 6px; border-radius: 50%; background: #9ca79f; }
+.job-status.queued { color: #9b732f; }.job-status.queued i { background: #c99b47; }
+.job-status.running { color: #3f7959; }.job-status.running i { background: #5ebc78; box-shadow: 0 0 0 3px rgba(94,188,120,.12); }
+.job-status.cancel_requested { color: #987343; }.job-status.cancel_requested i { background: #c99b47; }
+.job-status.succeeded { color: #427651; }.job-status.succeeded i { background: #5ebc78; }
+.job-status.failed { color: #9b4d45; }.job-status.failed i { background: #cb7169; }
+.job-status.cancelled { color: #828e86; }
+.lab-job-config { display: flex; flex-wrap: wrap; gap: 6px; }
+.lab-job-config span { padding: 5px 7px; border: 1px solid #e8eee6; border-radius: 5px; color: #708075; background: #fafbf9; font: 8px "DM Mono", monospace; }
+.lab-job-config .job-result-link { color: #4d7d59; }
+.job-cancel-button { min-height: 30px; padding: 0 11px; border: 1px solid #ead9d5; border-radius: 6px; color: #95534b; background: #fff; font-size: 9px; }
+.job-cancel-button:hover:not(:disabled) { background: #fff6f4; }
+.job-cancel-button:disabled { cursor: wait; opacity: .5; }
+.job-error-message { margin-top: 8px; color: #9b4d45; font-size: 9px; }
+.model-version-card { padding: 17px 19px; border-top: 1px solid #edf0eb; }
+.model-version-heading { display: flex; align-items: start; justify-content: space-between; gap: 15px; }
+.model-version-heading h3 { margin: 7px 0 4px; color: #2b4335; font: 700 14px "Manrope", sans-serif; }
+.model-version-heading p { margin: 0; color: #89958d; font-size: 9px; }
+.model-active-badge { display: inline-flex; align-items: center; gap: 6px; padding: 6px 8px; border: 1px solid #e7ebe5; border-radius: 999px; color: #87928b; background: #fafbf9; font: 8px "DM Mono", monospace; text-transform: uppercase; white-space: nowrap; }
+.model-active-badge i { width: 6px; height: 6px; border-radius: 50%; background: #aab4ac; }
+.model-active-badge.active { border-color: #d8e8d7; color: #4b8059; background: #f4faf1; }
+.model-active-badge.active i { background: #5ebc78; }
+.model-metric-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-top: 14px; }
+.model-metric-row > div { display: grid; gap: 5px; padding: 10px 11px; border: 1px solid #e9eee7; border-radius: 7px; background: #fcfdfb; }
+.model-metric-row span { color: #89958d; font: 8px "DM Mono", monospace; text-transform: uppercase; }
+.model-metric-row strong { color: #45654e; font: 700 13px "Manrope", sans-serif; }
+.model-version-details { margin-top: 12px; color: #849087; font-size: 9px; }
+.model-version-details summary { cursor: pointer; }
+.model-version-details > div { display: grid; gap: 5px; margin-top: 8px; overflow-wrap: anywhere; color: #6f7e73; font: 8px/1.5 "DM Mono", monospace; }
+.model-version-details > div span:last-child { font-family: "DM Sans", sans-serif; }
 
 @media (max-width: 1100px) {
   .app-shell { grid-template-columns: 220px minmax(0, 1fr); }
   .metric-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .welcome-banner { grid-template-columns: minmax(0, 1fr) 190px; }
   .welcome-orbit svg { width: 190px; }
+  .lab-job-card { grid-template-columns: minmax(160px, 1fr) minmax(145px, .8fr) auto; gap: 10px; }
 }
 @media (max-width: 780px) {
   .auth-page { display: block; }
@@ -355,6 +415,14 @@ a { color: inherit; text-decoration: none; }
   .dataset-upload-form { padding: 14px; }
   .dataset-submit-row { align-items: stretch; flex-direction: column; }
   .dataset-submit-row .catalog-search-button { width: 100%; }
+  .lab-config-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .lab-dataset-select-row { grid-template-columns: 1fr; }
+  .dataset-page-controls { justify-content: end; }
+  .lab-job-card { grid-template-columns: minmax(0, 1fr) auto; }
+  .lab-job-main { grid-column: 1 / -1; }
+  .lab-job-config { grid-column: 1; }
+  .job-cancel-button { grid-column: 2; grid-row: 2; }
+  .model-metric-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 460px) {
   .metric-grid { gap: 9px; }
@@ -379,4 +447,13 @@ a { color: inherit; text-decoration: none; }
   .weather-record-summary { flex-direction: column; padding: 11px 14px; }
   .weather-chart figcaption strong { font-size: 9px; }
   .weather-range-label { font-size: 7px; }
+  .lab-config-grid { grid-template-columns: 1fr; }
+  .lab-config-form { padding: 14px; }
+  .lab-submit-row { align-items: stretch; flex-direction: column; }
+  .lab-submit-row .catalog-search-button { width: 100%; }
+  .lab-job-card { padding: 13px; }
+  .lab-job-config span { font-size: 7px; }
+  .lab-jobs-panel .catalog-panel-heading, .lab-registry-panel .catalog-panel-heading { align-items: start; }
+  .lab-refresh-button { padding: 0 7px; font-size: 8px; }
+  .model-version-card { padding: 15px 13px; }
 }

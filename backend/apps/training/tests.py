@@ -68,6 +68,11 @@ class TrainingJobApiTests(TestCase):
         self.assertEqual(response.status_code, 400)
         self.assertEqual(TrainingJob.objects.count(), 0)
 
+    def test_job_status_reads_are_not_throttled_with_the_submission_quota(self):
+        with patch("apps.training.views.ScopedRateThrottle.allow_request", return_value=False):
+            response = self.client.get("/api/v1/training-jobs/")
+        self.assertEqual(response.status_code, 200)
+
     def test_jobs_are_owner_scoped_and_queued_job_can_be_cancelled(self):
         job = TrainingJob.objects.create(
             owner=self.owner,
