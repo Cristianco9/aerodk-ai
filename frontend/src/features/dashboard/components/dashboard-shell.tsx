@@ -15,7 +15,7 @@ const navigation: NavigationItem[] = [
   { label: "Satellites", icon: "satellite", href: "/satellites" },
   { label: "Orbital data", icon: "orbit", href: "/orbital-data" },
   { label: "Space weather", icon: "sun", href: "/space-weather" },
-  { label: "Datasets", icon: "database" },
+  { label: "Datasets", icon: "database", href: "/datasets" },
   { label: "Model versions", icon: "layers" },
   { label: "Predictions", icon: "chart" },
   { label: "Training jobs", icon: "cpu" },
@@ -30,6 +30,7 @@ export function DashboardShell({ children }: Readonly<{ children?: React.ReactNo
   const [satelliteCount, setSatelliteCount] = useState<number | null>(null);
   const [observationCount, setObservationCount] = useState<number | null>(null);
   const [spaceWeatherCount, setSpaceWeatherCount] = useState<number | null>(null);
+  const [datasetCount, setDatasetCount] = useState<number | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
 
@@ -45,22 +46,27 @@ export function DashboardShell({ children }: Readonly<{ children?: React.ReactNo
       if (!response.ok) throw new Error("Session check failed");
       setUser((await response.json()) as PublicUser);
       if (pathname === "/dashboard") {
-        const [catalog, observations, weather] = await Promise.all([
-          fetch("/api/satellites?page_size=1", { cache: "no-store" }).catch(() => null),
-          fetch("/api/orbital-data?page_size=1", { cache: "no-store" }).catch(() => null),
-          fetch("/api/space-weather?page_size=1", { cache: "no-store" }).catch(() => null),
-        ]);
+        // Keep BFF lookups sequential so an expired rotating refresh cookie cannot
+        // be refreshed concurrently by several summary requests.
+        const catalog = await fetch("/api/satellites?page_size=1", { cache: "no-store" }).catch(() => null);
         if (catalog?.ok) {
           const summary: unknown = await catalog.json().catch(() => null);
           if (summary && typeof summary === "object" && "count" in summary && typeof summary.count === "number") setSatelliteCount(summary.count);
         }
+        const observations = await fetch("/api/orbital-data?page_size=1", { cache: "no-store" }).catch(() => null);
         if (observations?.ok) {
           const summary: unknown = await observations.json().catch(() => null);
           if (summary && typeof summary === "object" && "count" in summary && typeof summary.count === "number") setObservationCount(summary.count);
         }
+        const weather = await fetch("/api/space-weather?page_size=1", { cache: "no-store" }).catch(() => null);
         if (weather?.ok) {
           const summary: unknown = await weather.json().catch(() => null);
           if (summary && typeof summary === "object" && "count" in summary && typeof summary.count === "number") setSpaceWeatherCount(summary.count);
+        }
+        const datasets = await fetch("/api/datasets?page_size=1", { cache: "no-store" }).catch(() => null);
+        if (datasets?.ok) {
+          const summary: unknown = await datasets.json().catch(() => null);
+          if (summary && typeof summary === "object" && "count" in summary && typeof summary.count === "number") setDatasetCount(summary.count);
         }
       }
     } catch {
@@ -149,7 +155,7 @@ export function DashboardShell({ children }: Readonly<{ children?: React.ReactNo
         <header className="topbar">
           <div className="breadcrumb-wrap">
             <button className="mobile-menu-button" aria-label="Open navigation" aria-controls="primary-navigation" aria-expanded={menuOpen} onClick={() => setMenuOpen(true)}><MenuIcon /></button>
-            <div className="breadcrumb">AERODK <span>/</span> <strong>{pathname === "/satellites" ? "SATELLITES" : pathname === "/orbital-data" ? "ORBITAL DATA" : pathname === "/space-weather" ? "SPACE WEATHER" : "MISSION DESK"}</strong></div>
+            <div className="breadcrumb">AERODK <span>/</span> <strong>{pathname === "/satellites" ? "SATELLITES" : pathname === "/orbital-data" ? "ORBITAL DATA" : pathname === "/space-weather" ? "SPACE WEATHER" : pathname === "/datasets" ? "DATASETS" : "MISSION DESK"}</strong></div>
           </div>
           <div className="topbar-meta"><span className="secure-pill"><span /> SECURE SESSION</span><span className="top-date">{today}</span></div>
         </header>
@@ -173,7 +179,7 @@ export function DashboardShell({ children }: Readonly<{ children?: React.ReactNo
             <MetricCard icon="satellite" label="Catalog satellites" value={satelliteCount === null ? "—" : satelliteCount.toLocaleString()} note={satelliteCount === null ? "Catalog count unavailable" : "Shared catalog records"} />
             <MetricCard icon="orbit" label="Orbital observations" value={observationCount === null ? "—" : observationCount.toLocaleString()} note={observationCount === null ? "Record count unavailable" : "Stored TLE snapshots"} />
             <MetricCard icon="sun" label="Space-weather records" value={spaceWeatherCount === null ? "—" : spaceWeatherCount.toLocaleString()} note={spaceWeatherCount === null ? "Record count unavailable" : "Stored daily records"} />
-            <MetricCard icon="layers" label="Active model versions" />
+            <MetricCard icon="database" label="Your datasets" value={datasetCount === null ? "—" : datasetCount.toLocaleString()} note={datasetCount === null ? "Private record count unavailable" : "Private to your account"} />
           </section>
 
           <div className="dashboard-lower">
@@ -192,6 +198,7 @@ export function DashboardShell({ children }: Readonly<{ children?: React.ReactNo
                 <Availability label="Satellite catalog" state="Connected" ready />
                 <Availability label="Orbital history" state="Connected" ready />
                 <Availability label="Space weather" state="Connected" ready />
+                <Availability label="Private datasets" state="Available" ready />
                 <Availability label="Model artifacts" state="Not trained" />
               </div>
             </section>
