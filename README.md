@@ -23,7 +23,7 @@ The endpoint responds with `{"status":"ok","database":"ok"}` when both Django an
 
 Compose includes local-only development defaults. For customized local settings, copy `.env.example` to `.env`. Do not use the development defaults or Django's development server for a shared or production deployment. Production settings require an explicit secret key and allowed hosts; production server and deployment configuration are later modules.
 
-The frontend is available at <http://localhost:3000>. It includes secure account flows, a live satellite catalog explorer, and the initial dashboard shell. Frontend setup and its browser-to-Django authentication boundary are described in [frontend/README.md](frontend/README.md).
+The frontend is available at <http://localhost:3000>. It includes secure account flows, a searchable satellite catalog, and an orbital data explorer for stored TLE histories. Frontend setup and its browser-to-Django authentication boundary are described in [frontend/README.md](frontend/README.md).
 
 ## Private dataset uploads
 

@@ -196,6 +196,52 @@ a { color: inherit; text-decoration: none; }
 .catalog-pagination button { min-height: 30px; padding: 0 10px; border: 1px solid var(--line); border-radius: 6px; color: #52665a; background: #fff; font-size: 9px; }
 .catalog-pagination button:hover:not(:disabled) { border-color: #a9c5ad; background: #f7faf5; }
 .catalog-pagination button:disabled { cursor: not-allowed; opacity: .45; }
+.catalog-search-button:disabled { cursor: wait; opacity: .65; }
+.orbital-search-panel { margin-bottom: 17px; }
+.orbital-inline-message { margin: 0; padding: 11px 21px; color: #8b5f34; background: #fffaf3; font-size: 10px; }
+.satellite-match-list { display: grid; padding: 0 18px 13px; }
+.satellite-match { display: flex; align-items: center; gap: 11px; min-height: 55px; padding: 8px 9px; border: 0; border-bottom: 1px solid #edf0eb; color: var(--ink); background: #fff; text-align: left; }
+.satellite-match:last-child { border-bottom: 0; }
+.satellite-match:hover, .satellite-match.selected { border-radius: 7px; background: #f4f8f1; }
+.match-orbit-icon { display: grid; flex: 0 0 30px; place-items: center; width: 30px; height: 30px; border: 1px solid #e2ebde; border-radius: 8px; color: #548263; background: #f7faf4; font-size: 17px; }
+.match-copy { min-width: 0; flex: 1; }
+.match-copy strong { display: block; overflow: hidden; color: #344b3e; font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
+.match-copy small { display: block; margin-top: 4px; color: #87948c; font: 9px "DM Mono", monospace; }
+.match-type { color: #7c8a80; font-size: 9px; }
+.orbital-prompt, .orbital-empty { display: grid; justify-items: center; align-content: center; gap: 8px; min-height: 180px; padding: 24px; border: 1px dashed #d9e3d8; border-radius: 12px; color: #718078; background: rgba(255,255,255,.54); text-align: center; }
+.orbital-prompt > span { display: grid; place-items: center; width: 50px; height: 50px; border: 1px solid #dfe9dc; border-radius: 14px; color: #548263; background: #f6faf3; }
+.orbital-prompt strong, .orbital-empty strong { color: #3d5547; font: 700 13px "Manrope", sans-serif; }
+.orbital-prompt p, .orbital-empty p { max-width: 390px; margin: 0; color: #87948c; font-size: 10px; line-height: 1.6; }
+.orbital-results { overflow: hidden; border: 1px solid var(--line); border-radius: 13px; background: var(--surface); }
+.selected-satellite-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 19px 21px; }
+.selected-satellite-head h2 { margin: 7px 0 4px; color: #20382c; font: 700 19px "Manrope", sans-serif; letter-spacing: -.025em; }
+.selected-satellite-head p { margin: 0; color: #849087; font-size: 10px; }
+.observation-total { display: grid; justify-items: end; color: var(--forest); font: 700 18px "Manrope", sans-serif; }
+.observation-total small { margin-top: 3px; color: #89968d; font: 9px "DM Mono", monospace; text-transform: uppercase; }
+.orbital-date-filters { display: flex; align-items: end; gap: 10px; padding: 13px 20px; border-top: 1px solid #edf0eb; border-bottom: 1px solid #edf0eb; background: #fafbf9; }
+.orbital-date-filters label { display: grid; gap: 6px; color: #66766b; font-size: 9px; font-weight: 600; }
+.orbital-date-filters input { height: 35px; padding: 0 9px; border: 1px solid var(--line-strong); border-radius: 7px; color: #47594c; background: white; font: 10px "DM Mono", monospace; }
+.orbital-date-filters .catalog-search-button, .orbital-date-filters .catalog-clear { height: 35px; }
+.altitude-chart { margin: 0; padding: 18px 20px 12px; border-bottom: 1px solid #edf0eb; }
+.altitude-chart figcaption { display: flex; align-items: center; justify-content: space-between; gap: 12px; color: #8a968e; font: 9px "DM Mono", monospace; }
+.altitude-chart figcaption strong { display: block; color: #445b4b; font: 700 11px "Manrope", sans-serif; }
+.altitude-chart figcaption small { display: block; margin-top: 4px; color: #8a968e; font: 9px "DM Sans", sans-serif; }
+.altitude-chart svg { display: block; width: 100%; height: 166px; margin-top: 8px; overflow: visible; }
+.altitude-chart svg line { stroke: #e8eee7; stroke-width: 1; }
+.altitude-chart svg polyline { fill: none; stroke: #55866b; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.altitude-chart svg circle { fill: #fff; stroke: #55866b; stroke-width: 1.5; }
+.altitude-chart svg text { fill: #9aa59d; font: 9px "DM Mono", monospace; }
+.orbital-table-wrap { max-width: 100%; overflow-x: auto; }
+.orbital-table { min-width: 1050px; }
+.orbital-table td { vertical-align: top; }
+.orbital-table td:first-child strong { max-width: 180px; color: #52685a; font: 10px "DM Sans", sans-serif; }
+.orbital-table td.orbital-value { color: #416d52; font: 700 11px "Manrope", sans-serif; }
+.orbital-value small { display: block; margin-top: 4px; color: #95a097; font: 8px "DM Sans", sans-serif; }
+.tle-details { margin-top: 5px; color: #88958c; font-size: 9px; }
+.tle-details summary { cursor: pointer; }
+.tle-details code { display: block; margin: 7px 0; color: #596d5e; font: 9px/1.6 "DM Mono", monospace; }
+.tle-details a { color: #427355; text-decoration: underline; text-underline-offset: 2px; }
+.orbital-results .catalog-pagination { border-top: 1px solid #edf0eb; }
 
 @media (max-width: 1100px) {
   .app-shell { grid-template-columns: 220px minmax(0, 1fr); }
@@ -229,6 +275,9 @@ a { color: inherit; text-decoration: none; }
   .catalog-filters { align-items: stretch; flex-wrap: wrap; }
   .catalog-search { flex-basis: 100%; }
   .catalog-type { flex: 1; }
+  .orbital-date-filters { flex-wrap: wrap; padding: 12px 14px; }
+  .orbital-date-filters label { flex: 1 1 130px; }
+  .orbital-date-filters input { width: 100%; }
 }
 @media (max-width: 460px) {
   .metric-grid { gap: 9px; }
@@ -244,4 +293,10 @@ a { color: inherit; text-decoration: none; }
   .catalog-type select { min-width: 0; width: 100%; }
   .catalog-search-button, .catalog-clear { padding: 0 10px; }
   .catalog-pagination { align-items: start; flex-direction: column; padding: 12px 14px; }
+  .selected-satellite-head { padding: 15px; }
+  .selected-satellite-head h2 { max-width: 260px; font-size: 16px; }
+  .altitude-chart { padding: 15px 12px 9px; }
+  .altitude-chart svg { height: 140px; }
+  .satellite-match-list { padding: 0 10px 10px; }
+  .match-type { display: none; }
 }

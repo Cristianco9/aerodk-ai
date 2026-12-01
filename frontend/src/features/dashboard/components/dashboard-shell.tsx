@@ -13,7 +13,7 @@ type NavigationItem = { label: string; icon: IconName; href?: string };
 const navigation: NavigationItem[] = [
   { label: "Mission desk", icon: "grid", href: "/dashboard" },
   { label: "Satellites", icon: "satellite", href: "/satellites" },
-  { label: "Orbital data", icon: "orbit" },
+  { label: "Orbital data", icon: "orbit", href: "/orbital-data" },
   { label: "Space weather", icon: "sun" },
   { label: "Datasets", icon: "database" },
   { label: "Model versions", icon: "layers" },
@@ -28,6 +28,7 @@ export function DashboardShell({ children }: Readonly<{ children?: React.ReactNo
   const [loading, setLoading] = useState(true);
   const [sessionError, setSessionError] = useState(false);
   const [satelliteCount, setSatelliteCount] = useState<number | null>(null);
+  const [observationCount, setObservationCount] = useState<number | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
 
@@ -43,12 +44,17 @@ export function DashboardShell({ children }: Readonly<{ children?: React.ReactNo
       if (!response.ok) throw new Error("Session check failed");
       setUser((await response.json()) as PublicUser);
       if (pathname === "/dashboard") {
-        const catalog = await fetch("/api/satellites?page_size=1", { cache: "no-store" }).catch(() => null);
+        const [catalog, observations] = await Promise.all([
+          fetch("/api/satellites?page_size=1", { cache: "no-store" }).catch(() => null),
+          fetch("/api/orbital-data?page_size=1", { cache: "no-store" }).catch(() => null),
+        ]);
         if (catalog?.ok) {
           const summary: unknown = await catalog.json().catch(() => null);
-          if (summary && typeof summary === "object" && "count" in summary && typeof summary.count === "number") {
-            setSatelliteCount(summary.count);
-          }
+          if (summary && typeof summary === "object" && "count" in summary && typeof summary.count === "number") setSatelliteCount(summary.count);
+        }
+        if (observations?.ok) {
+          const summary: unknown = await observations.json().catch(() => null);
+          if (summary && typeof summary === "object" && "count" in summary && typeof summary.count === "number") setObservationCount(summary.count);
         }
       }
     } catch {
@@ -137,7 +143,7 @@ export function DashboardShell({ children }: Readonly<{ children?: React.ReactNo
         <header className="topbar">
           <div className="breadcrumb-wrap">
             <button className="mobile-menu-button" aria-label="Open navigation" aria-controls="primary-navigation" aria-expanded={menuOpen} onClick={() => setMenuOpen(true)}><MenuIcon /></button>
-            <div className="breadcrumb">AERODK <span>/</span> <strong>{pathname === "/satellites" ? "SATELLITES" : "MISSION DESK"}</strong></div>
+            <div className="breadcrumb">AERODK <span>/</span> <strong>{pathname === "/satellites" ? "SATELLITES" : pathname === "/orbital-data" ? "ORBITAL DATA" : "MISSION DESK"}</strong></div>
           </div>
           <div className="topbar-meta"><span className="secure-pill"><span /> SECURE SESSION</span><span className="top-date">{today}</span></div>
         </header>
@@ -159,7 +165,7 @@ export function DashboardShell({ children }: Readonly<{ children?: React.ReactNo
 
           <section className="metric-grid" aria-label="Workspace data availability">
             <MetricCard icon="satellite" label="Catalog satellites" value={satelliteCount === null ? "—" : satelliteCount.toLocaleString()} note={satelliteCount === null ? "Catalog count unavailable" : "Shared catalog records"} />
-            <MetricCard icon="orbit" label="Orbital observations" />
+            <MetricCard icon="orbit" label="Orbital observations" value={observationCount === null ? "—" : observationCount.toLocaleString()} note={observationCount === null ? "Record count unavailable" : "Stored TLE snapshots"} />
             <MetricCard icon="sun" label="Space-weather records" />
             <MetricCard icon="layers" label="Active model versions" />
           </section>
@@ -178,7 +184,7 @@ export function DashboardShell({ children }: Readonly<{ children?: React.ReactNo
               <div className="availability-list">
                 <Availability label="Account access" state="Ready" ready />
                 <Availability label="Satellite catalog" state="Connected" ready />
-                <Availability label="Orbital history" state="Not connected" />
+                <Availability label="Orbital history" state="Connected" ready />
                 <Availability label="Space weather" state="Not connected" />
                 <Availability label="Model artifacts" state="Not trained" />
               </div>
