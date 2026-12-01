@@ -7,6 +7,7 @@ from django.test import TestCase, override_settings
 from rest_framework.test import APIClient
 from django.core.files.uploadedfile import SimpleUploadedFile
 
+from apps.audit.models import AuditEvent
 from .models import Dataset
 from .validation import REQUIRED_COLUMNS
 
@@ -57,6 +58,8 @@ class DatasetApiTests(TestCase):
         self.assertEqual(record.uploaded_file.name, f"datasets/{record.public_id}/dataset.csv")
         self.assertNotIn("uploaded_file", response.data)
         self.assertNotIn("csv_file", response.data)
+        event = AuditEvent.objects.get(event_type="dataset.uploaded", target_id=str(record.public_id))
+        self.assertEqual(event.metadata, {"row_count": 1, "horizon_hours": 24})
 
     def test_dataset_access_is_owner_scoped_even_for_detail_route(self):
         owner_client = APIClient()

@@ -12,6 +12,10 @@
 
 Access tokens last 10 minutes. Refresh tokens last one day, rotate on use, and are stored in Django SimpleJWT's blacklist tables after rotation or logout. Login, refresh, logout, and registration endpoints have scoped DRF rate limits. Passwords are write-only, validated with Django's configured password validators, and stored through Django's password hashing APIs.
 
-The API authenticates protected routes with bearer JWTs. The Django admin continues to use Django's session authentication. The future Next.js BFF should keep refresh tokens in secure, HttpOnly, SameSite cookies and should not store long-lived tokens in browser localStorage. This backend module does not yet implement the BFF or cookie transport.
+The API authenticates protected routes with bearer JWTs. The Django admin continues to use Django's session authentication. The Next.js BFF keeps access and refresh tokens in HttpOnly, SameSite cookies and does not store tokens in browser localStorage. Production deployments must enable Secure cookies and serve the frontend over HTTPS. The BFF proxies authenticated requests without exposing token values to client JavaScript.
 
 Registration is open in this development stage. Role-specific domain permissions will be attached to resource actions when those APIs are introduced; current protected profile operations are self-scoped, and Django's built-in staff/superuser flags remain the admin authority.
+
+## Audit events
+
+Successful account registration, login, logout, profile updates, private dataset uploads, prediction creation, training-job creation or cancellation, and model-version registration are recorded in the append-only `audit_auditevent` table. Each event stores the actor when known, event type, target type and identifier, timestamp, and explicitly selected metadata. The event stream does not store passwords, tokens, uploaded file contents, prediction feature vectors, or training configuration. Staff with audit view access can inspect events in Django admin; add, edit, and delete operations are disabled there. No retention or rotation policy is configured yet, so records remain in PostgreSQL until an operator defines one.

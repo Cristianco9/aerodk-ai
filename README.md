@@ -41,6 +41,8 @@ Test-set MAE, RMSE, R², residual summaries by satellite, persistence and linear
 
 The `aerodecay.experiments` package runs reproducible full-feature and orbital-only ablations, records dataset identity and configuration, and can persist best-epoch artifacts. See [docs/machine-learning/experiments.md](docs/machine-learning/experiments.md).
 
+Successful account, dataset, prediction, and training actions are recorded in a read-only audit event stream. See [docs/security/authentication.md](docs/security/authentication.md) for its scope and data-retention limits.
+
 Trained model versions can be registered with private artifacts, dataset lineage, metrics, and controlled activation. The authenticated read API is documented in [docs/api/models.md](docs/api/models.md).
 
 Asynchronous, resource-limited training jobs run through Celery and Redis, with the Django API handling authorization and lifecycle state. See [docs/api/training-jobs.md](docs/api/training-jobs.md).

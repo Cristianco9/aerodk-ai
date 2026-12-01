@@ -1,3 +1,5 @@
+from django.db import transaction
+
 from rest_framework import status, viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import APIException
@@ -5,6 +7,7 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 
+from apps.audit.services import record_event
 from .inference import ModelArtifactError, predict_delta_a
 from .models import ModelVersion, PredictionRecord
 from .serializers import ModelVersionSerializer, PredictionRecordSerializer, PredictionRequestSerializer
@@ -55,6 +58,7 @@ class PredictionViewSet(viewsets.GenericViewSet):
     def retrieve(self, request, public_id=None):
         return Response(PredictionRecordSerializer(self.get_object()).data)
 
+    @transaction.atomic
     def create(self, request):
         serializer = PredictionRequestSerializer(data=request.data, context={"request": request})
         serializer.is_valid(raise_exception=True)
@@ -70,5 +74,11 @@ class PredictionViewSet(viewsets.GenericViewSet):
             input_features=features,
             predicted_delta_a_km=estimate,
             horizon_hours=model_version.horizon_hours,
+        )
+        record_event(
+            actor=request.user,
+            event_type="prediction.created",
+            target=prediction,
+            metadata={"model_version_id": str(model_version.public_id), "horizon_hours": model_version.horizon_hours},
         )
         return Response(PredictionRecordSerializer(prediction).data, status=status.HTTP_201_CREATED)

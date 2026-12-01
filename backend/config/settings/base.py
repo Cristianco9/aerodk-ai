@@ -49,6 +49,7 @@ INSTALLED_APPS = [
     "rest_framework_simplejwt.token_blacklist",
 
     # Local
+    "apps.audit",
     "apps.users",
     "apps.satellites",
     "apps.orbital_data",

@@ -8,6 +8,7 @@ from django.core.files.base import ContentFile
 from django.test import TestCase, override_settings
 from rest_framework.test import APIClient
 
+from apps.audit.models import AuditEvent
 from apps.datasets.models import Dataset
 from apps.users.models import User
 from .models import TrainingJob
@@ -56,6 +57,8 @@ class TrainingJobApiTests(TestCase):
         self.assertEqual(job.status, TrainingJob.Status.QUEUED)
         self.assertEqual(job.configuration["epochs"], 5)
         self.assertEqual(job.owner, self.owner)
+        event = AuditEvent.objects.get(event_type="training.created", target_id=str(job.public_id))
+        self.assertEqual(event.metadata, {"feature_set": "full", "dataset_id": self.dataset.pk})
         dispatch.assert_called_once()
         with self.captureOnCommitCallbacks(execute=True):
             too_many_epochs = self.client.post("/api/v1/training-jobs/", self.payload(epochs=501), format="json")
@@ -97,6 +100,8 @@ class TrainingJobApiTests(TestCase):
         self.assertEqual(response.status_code, 200)
         job.refresh_from_db()
         self.assertEqual(job.status, TrainingJob.Status.CANCELLED)
+        event = AuditEvent.objects.get(event_type="training.cancelled", target_id=str(job.public_id))
+        self.assertEqual(event.metadata, {"status": TrainingJob.Status.CANCELLED})
         revoke.assert_called_once_with(job.task_id, terminate=False)
 
     def test_running_job_uses_cooperative_cancellation_request(self):
@@ -187,6 +192,8 @@ class TrainingWorkerTests(TestCase):
         self.assertEqual(len(model_version.dataset_fingerprint), 64)
         self.assertTrue(model_version.artifact.name.endswith("/weights.npz"))
         self.assertTrue(model_version.artifact_sha256)
+        event = AuditEvent.objects.get(event_type="model_version.registered", target_id=str(model_version.public_id))
+        self.assertEqual(event.metadata, {"version": 1, "horizon_hours": 24, "feature_set": "orbital_only"})
 
 
 if __name__ == "__main__":

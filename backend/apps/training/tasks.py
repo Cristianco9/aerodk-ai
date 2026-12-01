@@ -15,6 +15,7 @@ from aerodecay.data import load_dataset_csv, prepare_dataset
 from aerodecay.evaluation import evaluate_regression
 from aerodecay.experiments.ablation import dataset_fingerprint
 from aerodecay.neural_network import MLPRegressor, MLPTrainer
+from apps.audit.services import record_event
 from apps.predictions.models import ModelVersion
 from apps.users.models import User
 from .models import TrainingJob
@@ -126,6 +127,16 @@ def run_training_job(self, job_id: int) -> dict:
                 current.status = TrainingJob.Status.SUCCEEDED
                 current.finished_at = timezone.now()
                 current.save(update_fields=("model_version", "status", "finished_at"))
+                record_event(
+                    actor=current.owner,
+                    event_type="model_version.registered",
+                    target=model_version,
+                    metadata={
+                        "version": model_version.version,
+                        "horizon_hours": model_version.horizon_hours,
+                        "feature_set": model_version.feature_set,
+                    },
+                )
         return {"status": TrainingJob.Status.SUCCEEDED, "model_version_id": model_version.pk}
     except Exception:
         logger.exception("Training job %s failed", job.public_id)

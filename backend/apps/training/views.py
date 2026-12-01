@@ -1,3 +1,4 @@
+from django.db import transaction
 from django.utils import timezone
 from rest_framework import status, viewsets
 from rest_framework.decorators import action
@@ -5,6 +6,7 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 
+from apps.audit.services import record_event
 from .models import TrainingJob
 from .serializers import TrainingJobCreateSerializer, TrainingJobSerializer
 from .services import TrainingQueueError, cancel_training_job, create_training_job
@@ -38,6 +40,7 @@ class TrainingJobViewSet(viewsets.GenericViewSet):
         job = self.get_object()
         return Response(TrainingJobSerializer(job).data)
 
+    @transaction.atomic
     def create(self, request):
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -54,13 +57,26 @@ class TrainingJobViewSet(viewsets.GenericViewSet):
         except TrainingQueueError as exc:
             return Response({"detail": str(exc)}, status=status.HTTP_429_TOO_MANY_REQUESTS)
         job.refresh_from_db()
+        record_event(
+            actor=request.user,
+            event_type="training.created",
+            target=job,
+            metadata={"feature_set": job.feature_set, "dataset_id": job.dataset_id},
+        )
         return Response(TrainingJobSerializer(job).data, status=status.HTTP_202_ACCEPTED)
 
     @action(detail=True, methods=["post"])
+    @transaction.atomic
     def cancel(self, request, public_id=None):
         job = self.get_object()
         try:
             job = cancel_training_job(job)
         except TrainingQueueError as exc:
             return Response({"detail": str(exc)}, status=status.HTTP_409_CONFLICT)
+        record_event(
+            actor=request.user,
+            event_type="training.cancelled",
+            target=job,
+            metadata={"status": job.status},
+        )
         return Response(TrainingJobSerializer(job).data)

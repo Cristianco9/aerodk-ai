@@ -9,6 +9,7 @@ from django.core.files.base import ContentFile
 from django.test import TestCase, override_settings
 from rest_framework.test import APIClient
 
+from apps.audit.models import AuditEvent
 from aerodecay.data.dataset import FEATURE_COLUMNS
 from aerodecay.neural_network import MLPRegressor
 from apps.users.models import User
@@ -76,6 +77,9 @@ class PredictionApiTests(TestCase):
         self.assertEqual(response.data["units"], "km")
         self.assertIn("not a guaranteed orbital measurement", response.data["scientific_notice"])
         self.assertEqual(PredictionRecord.objects.count(), 1)
+        event = AuditEvent.objects.get(event_type="prediction.created")
+        self.assertEqual(event.metadata, {"model_version_id": str(model.public_id), "horizon_hours": 24})
+        self.assertNotIn("input_features", event.metadata)
 
     def test_inference_applies_the_saved_training_scaler(self):
         model = self.make_model(self.owner)
