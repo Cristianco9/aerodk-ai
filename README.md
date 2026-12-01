@@ -28,3 +28,7 @@ The frontend directory is not scaffolded yet, so Compose currently starts only t
 ## Private dataset uploads
 
 Authenticated users can upload validated AeroDK supervised-learning CSV files through `/api/v1/datasets/`. Uploads are capped at 5 MiB and 50,000 rows, are scoped to their owner, and are stored outside any public media route. Compose persists them in the `dataset_uploads` volume. The accepted schema and validation rules are documented in [docs/api/datasets.md](docs/api/datasets.md). `docker compose down -v` removes uploaded files along with the database volume.
+
+## ML data preparation
+
+The independent NumPy package under `ml/src/aerodecay/data/` loads the same supervised CSV contract, groups train/validation/test splits by satellite, and fits feature scaling from training rows only. Setup, usage, ablation, and scientific limits are documented in [docs/machine-learning/data-preparation.md](docs/machine-learning/data-preparation.md).
