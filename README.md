@@ -36,3 +36,5 @@ The independent NumPy package under `ml/src/aerodecay/data/` loads the same supe
 The hand-built NumPy MLP regressor provides a seeded 10→32→16→1 forward pass and manual MSE backpropagation. See [docs/machine-learning/mlp.md](docs/machine-learning/mlp.md) for its API and scope.
 
 Mini-batch optimization, validation-based early stopping, and safe model-parameter checkpoints are documented in [docs/machine-learning/training.md](docs/machine-learning/training.md).
+
+Test-set MAE, RMSE, R², residual summaries by satellite, persistence and linear baselines, and SVG diagnostic plots are covered in [docs/machine-learning/evaluation.md](docs/machine-learning/evaluation.md).
