@@ -1,0 +1,119 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "17 8 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quality:
+    name: Test and build
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: aerodk_ci
+          POSTGRES_USER: aerodk_ci
+          POSTGRES_PASSWORD: aerodk_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U aerodk_ci -d aerodk_ci"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 3s
+          --health-retries 5
+    env:
+      DATABASE_URL: postgres://aerodk_ci:aerodk_ci@127.0.0.1:5432/aerodk_ci
+      SECRET_KEY: ci-only-secret-not-for-deployment
+      DEBUG: "False"
+      ALLOWED_HOSTS: localhost,127.0.0.1
+      CELERY_BROKER_URL: redis://127.0.0.1:6379/0
+      CELERY_RESULT_BACKEND: redis://127.0.0.1:6379/1
+      PYTHONPATH: ${{ github.workspace }}/ml/src
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+
+      - name: Install backend and test dependencies
+        run: python -m pip install -r backend/requirements/development.txt
+
+      - name: Check Django configuration
+        working-directory: backend
+        run: python manage.py check
+
+      - name: Check migration consistency
+        working-directory: backend
+        run: python manage.py makemigrations --check --dry-run
+
+      - name: Run backend tests
+        working-directory: backend
+        run: python manage.py test
+
+      - name: Test machine-learning package
+        run: python -m pytest -q ml/tests
+
+      - name: Scan Python dependencies
+        run: |
+          python -m pip install pip-audit
+          pip-audit -r backend/requirements/development.txt
+
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+          package-manager-cache: false
+
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: npm ci
+
+      - name: Scan frontend dependencies
+        working-directory: frontend
+        run: npm audit --audit-level=high
+
+      - name: Type-check frontend
+        working-directory: frontend
+        run: npm run typecheck
+
+      - name: Build frontend
+        working-directory: frontend
+        run: npm run build
+
+      - name: Validate Compose configuration
+        run: docker compose config --quiet
+
+      - name: Build backend image
+        run: docker build -f backend/Dockerfile -t aerodk-ai-backend:ci .
+
+      - name: Build frontend image
+        run: docker build -f frontend/Dockerfile -t aerodk-ai-frontend:ci .

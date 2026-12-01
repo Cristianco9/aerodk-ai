@@ -23,6 +23,8 @@ The endpoint responds with `{"status":"ok","database":"ok"}` when both Django an
 
 Compose includes local-only development defaults. For customized local settings, copy `.env.example` to `.env`. Do not use the development defaults or Django's development server for a shared or production deployment. Production settings require an explicit secret key and allowed hosts; production server and deployment configuration are later modules.
 
+Pull requests run Django and ML tests, frontend type checks and builds, dependency vulnerability scans, Compose validation, and Docker image builds. See [the CI guide](docs/development/continuous-integration.md) for the workflow and local commands.
+
 The frontend is available at <http://localhost:3000>. It includes secure account flows, a live workspace overview with catalog, data, model, and prediction totals, recent training and prediction activity, searchable satellite and science data explorers, private dataset management, the model laboratory for queued training jobs and registered versions, and a Prediction Center for owner-scoped inference. Frontend setup and its browser-to-Django authentication boundary are described in [frontend/README.md](frontend/README.md).
 
 ## Private dataset uploads
