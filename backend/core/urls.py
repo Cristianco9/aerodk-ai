@@ -14,12 +14,14 @@ from apps.satellites.views import SatelliteViewSet
 from apps.orbital_data.views import TLEObservationViewSet
 from apps.space_weather.views import DailySpaceWeatherViewSet
 from apps.datasets.views import DatasetViewSet
+from apps.predictions.views import ModelVersionViewSet
 
 router = SimpleRouter()
 router.register("satellites", SatelliteViewSet, basename="satellite")
 router.register("orbital-data", TLEObservationViewSet, basename="orbital-data")
 router.register("space-weather", DailySpaceWeatherViewSet, basename="space-weather")
 router.register("datasets", DatasetViewSet, basename="dataset")
+router.register("models", ModelVersionViewSet, basename="model-version")
 
 urlpatterns = [
     path("", ApiIndexView.as_view(), name="api-v1-index"),
