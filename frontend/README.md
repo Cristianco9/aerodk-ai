@@ -29,6 +29,8 @@ The browser submits credentials to the Next.js route handlers. The BFF forwards 
 
 The dashboard fetches the current profile and a consolidated workspace overview through the BFF. It shows connected catalog, data, model, and prediction totals, recent training and prediction activity, and reports partial API availability without hiding accessible data. Logout attempts Django token blacklisting and clears both cookies even when the API is unavailable.
 
+The production Compose overlay sets `AUTH_COOKIE_SECURE=true` and uses `APP_ORIGIN` (the exact public HTTPS origin, with no path) to validate BFF POST origins when TLS terminates at an external reverse proxy.
+
 The `/satellites` explorer forwards only supported search, object type, ordering, and pagination parameters to Django's authenticated shared catalog endpoint. It displays catalog identity and enabled state; it does not imply that catalog entries are current orbital observations or operational status.
 
 The `/orbital-data` view searches the satellite catalog before requesting stored observations. Its altitude plot is calculated from TLE mean elements and is explicitly presented as an approximate derived value. Raw TLE lines and source references remain available in each record.

@@ -1,3 +1,4 @@
 -r base.txt
 
-gunicorn
+gunicorn>=27,<28
+whitenoise>=6.12,<7

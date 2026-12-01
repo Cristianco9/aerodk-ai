@@ -1,0 +1,27 @@
+# Local and production environment files. Keep only the checked-in templates.
+.env
+.env.*
+!.env.example
+!.env.production.example
+
+# Python artifacts
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.coverage
+htmlcov/
+.venv/
+
+# Django local data and collected assets
+**/db.sqlite3
+backend/private_media/
+backend/staticfiles/
+
+# Frontend build artifacts
+frontend/node_modules/
+frontend/.next/
+frontend/out/
+
+# Local backups and logs
+backups/
+*.log

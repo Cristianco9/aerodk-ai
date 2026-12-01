@@ -1,0 +1,56 @@
+# Production runtime profile
+
+The production overlay replaces the Django development server with a separate image that runs Gunicorn as an unprivileged user. WhiteNoise serves Django admin static assets collected into the image. Dataset uploads and registered model artifacts stay on the private `dataset_uploads` volume. The frontend and backend ports remain bound to host loopback; an external TLS reverse proxy must route public HTTPS traffic to the frontend and redirect public HTTP to HTTPS.
+
+This Compose profile does not provision certificates, a public reverse proxy, cloud secrets, managed PostgreSQL, or automated backups. Those remain operator responsibilities. Do not expose the backend or frontend container ports directly to the internet.
+
+## Configure and start
+
+1. Copy `.env.production.example` to `.env.production` and replace every `replace-me` value. Generate a Django key with `python -c 'import secrets; print(secrets.token_urlsafe(64))'`. Use a unique database password and URL-encode reserved characters in `DATABASE_URL`.
+2. Set `ALLOWED_HOSTS` to hostnames only, `CSRF_TRUSTED_ORIGINS` to trusted HTTPS origins, and `APP_ORIGIN` to the canonical public origin with no path.
+3. Configure the reverse proxy to preserve the public `Host`, set or overwrite `X-Forwarded-Proto`, impose request/body limits for dataset uploads, add HTTP-to-HTTPS redirection and the `Strict-Transport-Security` header, and keep ports 3000 and 8000 private. `SECURE_PROXY_SSL_HEADER` trusts that proxy header; never forward a client-supplied value unchanged.
+4. Check the merged configuration and build both images:
+
+```sh
+docker compose --env-file .env.production -f docker-compose.yml -f docker-compose.production.yml config --quiet
+docker compose --env-file .env.production -f docker-compose.yml -f docker-compose.production.yml build
+```
+
+If upgrading an existing development volume, change the private uploads volume owner once before starting the non-root backend. The command runs the production image as root only for that ownership repair:
+
+```sh
+docker compose --env-file .env.production -f docker-compose.yml -f docker-compose.production.yml run --rm --user 0 backend chown -R 10001:10001 /app/private_media
+```
+
+Apply migrations as a one-off release step, then start the services:
+
+```sh
+docker compose --env-file .env.production -f docker-compose.yml -f docker-compose.production.yml run --rm backend python manage.py migrate --noinput
+docker compose --env-file .env.production -f docker-compose.yml -f docker-compose.production.yml up -d
+docker compose --env-file .env.production -f docker-compose.yml -f docker-compose.production.yml ps
+```
+
+The backend health check probes `/health/` over the private container network. From the host, `curl http://127.0.0.1:8000/health/` checks that Django and PostgreSQL respond. Public users should reach the frontend only through the configured HTTPS proxy.
+
+## Security behavior and limitations
+
+Production settings reject empty or placeholder secrets, missing host configuration, and non-PostgreSQL database URLs. They enable secure cookies, SSL redirects, HSTS, content-type sniffing protection, frame denial, and WhiteNoise's compressed manifest storage. HSTS preload is deliberately disabled until every subdomain is confirmed HTTPS-only. `/api/` and `/health/` are exempt from Django's SSL redirect because the private BFF-to-backend and health-check connections use the internal HTTP network; the public proxy must enforce HTTPS before routing external traffic. Django trusts `X-Forwarded-Proto` only for deciding whether a proxied request is secure.
+
+The BFF compares POST `Origin` values to `APP_ORIGIN`, avoiding dependence on internal request URLs when TLS terminates before Next.js. `APP_ORIGIN` must exactly describe the public site origin. `AUTH_COOKIE_SECURE` is always enabled by this overlay.
+
+Gunicorn access logs include method, path without query parameters, response status, and duration. They omit request bodies, query strings, and client IP addresses. Application logs go to container output. Configure host-level collection and access controls for retained logs.
+
+HSTS is set to one year by default. Enable this profile only after HTTPS is continuously available for the configured domain and subdomains. The deployment profile is a production runtime foundation; it does not replace a security review, external proxy configuration, secret rotation, or disaster-recovery planning.
+
+## Database and private-file backups
+
+The PostgreSQL volume contains account, metadata, audit, and prediction records. The `dataset_uploads` volume contains uploaded datasets and model artifacts; a database dump alone is not a complete backup. Schedule protected backups of both resources, encrypt them outside the application host, and test restoration before relying on them.
+
+For a manual PostgreSQL dump using the sample database names:
+
+```sh
+mkdir -p backups
+docker compose --env-file .env.production -f docker-compose.yml -f docker-compose.production.yml exec -T db pg_dump -U aerodk_user -d aerodk_db -Fc > backups/aerodk.dump
+```
+
+Restore into a planned maintenance window after stopping the backend and worker. Use `pg_restore --clean --if-exists --no-owner` against an empty or explicitly replaceable database, then restore the matching private-file volume snapshot before restarting services. Verify account access, dataset listing, and model inference with a known fixture after recovery. Keep backup retention and key management in the operator's backup system.

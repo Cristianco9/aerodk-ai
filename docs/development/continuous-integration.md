@@ -2,7 +2,7 @@
 
 The GitHub Actions workflow in `.github/workflows/ci.yml` runs for pull requests, pushes to `main`, manual dispatches, and every Monday. It uses PostgreSQL 17 and Redis 7 service containers and grants the workflow read-only repository contents permission.
 
-The quality job checks Django configuration and migration consistency, runs backend and machine-learning tests, scans Python and npm dependencies for known vulnerabilities, type-checks and builds the frontend, validates Docker Compose, and builds both application images. CI credentials are temporary values used only by its isolated services; production secrets are not configured or used by this workflow.
+The quality job installs both development and production Python dependencies, checks development and production Django configuration plus migration consistency, runs backend and machine-learning tests, scans Python development and production requirements and npm dependencies for known vulnerabilities, type-checks and builds the frontend, validates Docker Compose, and builds the development and production backend images. CI credentials are temporary values used only by its isolated services; production secrets are not configured or used by this workflow.
 
 Dependabot checks Python requirements, frontend npm dependencies, and GitHub Actions references weekly. Its proposed updates still pass the same CI checks before they can be merged.
 
@@ -14,7 +14,9 @@ docker compose run --build --rm backend python manage.py test
 PYTHONPATH=ml/src python -m pytest -q ml/tests
 cd frontend && npm ci && npm run typecheck && npm run build
 docker compose config --quiet
+docker compose --env-file .env.production.example -f docker-compose.yml -f docker-compose.production.yml config --quiet
 docker build -f backend/Dockerfile -t aerodk-ai-backend:ci .
+docker build -f backend/Dockerfile.production -t aerodk-ai-backend:production-ci .
 docker build -f frontend/Dockerfile -t aerodk-ai-frontend:ci .
 ```
 

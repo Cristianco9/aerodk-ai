@@ -21,7 +21,7 @@ curl http://127.0.0.1:8000/health/
 
 The endpoint responds with `{"status":"ok","database":"ok"}` when both Django and PostgreSQL are available. To stop services while preserving the database volume, run `docker compose down`. To remove the local database too, run `docker compose down -v`.
 
-Compose includes local-only development defaults. For customized local settings, copy `.env.example` to `.env`. Do not use the development defaults or Django's development server for a shared or production deployment. Production settings require an explicit secret key and allowed hosts; production server and deployment configuration are later modules.
+The base Compose stack uses local-only development defaults. For customized local settings, copy `.env.example` to `.env`. Do not use those defaults or Django's development server for a shared deployment. A separate production runtime profile uses a non-root Gunicorn backend image and requires explicit secrets; it expects a TLS reverse proxy in front of loopback-bound app ports. See [the production runbook](docs/deployment/production.md) before using it. Environment files are excluded from Git; only the example templates are tracked.
 
 Pull requests run Django and ML tests, frontend type checks and builds, dependency vulnerability scans, Compose validation, and Docker image builds. See [the CI guide](docs/development/continuous-integration.md) for the workflow and local commands.
 

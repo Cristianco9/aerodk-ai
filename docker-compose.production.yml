@@ -1,0 +1,50 @@
+services:
+  db:
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:?Set POSTGRES_DB in the production environment file}
+      POSTGRES_USER: ${POSTGRES_USER:?Set POSTGRES_USER in the production environment file}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in the production environment file}
+
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile.production
+    environment:
+      SECRET_KEY: ${SECRET_KEY:?Set SECRET_KEY in the production environment file}
+      DEBUG: "False"
+      ALLOWED_HOSTS: ${ALLOWED_HOSTS:?Set ALLOWED_HOSTS in the production environment file}
+      CSRF_TRUSTED_ORIGINS: ${CSRF_TRUSTED_ORIGINS:?Set CSRF_TRUSTED_ORIGINS in the production environment file}
+      DATABASE_URL: ${DATABASE_URL:?Set DATABASE_URL in the production environment file}
+      MEDIA_ROOT: /app/private_media
+      DJANGO_SETTINGS_MODULE: config.settings.production
+      CELERY_BROKER_URL: redis://redis:6379/0
+      CELERY_RESULT_BACKEND: redis://redis:6379/1
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/health/', timeout=3)"
+
+  worker:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile.production
+    environment:
+      SECRET_KEY: ${SECRET_KEY:?Set SECRET_KEY in the production environment file}
+      DEBUG: "False"
+      ALLOWED_HOSTS: ${ALLOWED_HOSTS:?Set ALLOWED_HOSTS in the production environment file}
+      CSRF_TRUSTED_ORIGINS: ${CSRF_TRUSTED_ORIGINS:?Set CSRF_TRUSTED_ORIGINS in the production environment file}
+      DATABASE_URL: ${DATABASE_URL:?Set DATABASE_URL in the production environment file}
+      MEDIA_ROOT: /app/private_media
+      DJANGO_SETTINGS_MODULE: config.settings.production
+      CELERY_BROKER_URL: redis://redis:6379/0
+      CELERY_RESULT_BACKEND: redis://redis:6379/1
+    command: ["celery", "-A", "config", "worker", "--loglevel=INFO", "--concurrency=1"]
+
+  frontend:
+    environment:
+      NODE_ENV: production
+      AUTH_COOKIE_SECURE: "true"
+      APP_ORIGIN: ${APP_ORIGIN:?Set APP_ORIGIN to the public HTTPS origin}
+      DJANGO_API_URL: http://backend:8000/api/v1
