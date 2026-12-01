@@ -9,6 +9,12 @@ import type { PublicUser } from "@/lib/auth/types";
 
 type IconName = "grid" | "satellite" | "orbit" | "sun" | "database" | "layers" | "chart" | "cpu";
 type NavigationItem = { label: string; icon: IconName; href?: string };
+type DashboardActivity = { id: string; type: "prediction" | "training"; title: string; detail: string; status: string; created_at: string };
+type DashboardOverview = {
+  counts: { satellites: number | null; orbitalObservations: number | null; spaceWeather: number | null; datasets: number | null; models: number | null; predictions: number | null; trainingJobs: number | null };
+  unavailable: string[];
+  activities: DashboardActivity[];
+};
 
 const navigation: NavigationItem[] = [
   { label: "Mission desk", icon: "grid", href: "/dashboard" },
@@ -27,12 +33,29 @@ export function DashboardShell({ children }: Readonly<{ children?: React.ReactNo
   const [user, setUser] = useState<PublicUser | null>(null);
   const [loading, setLoading] = useState(true);
   const [sessionError, setSessionError] = useState(false);
-  const [satelliteCount, setSatelliteCount] = useState<number | null>(null);
-  const [observationCount, setObservationCount] = useState<number | null>(null);
-  const [spaceWeatherCount, setSpaceWeatherCount] = useState<number | null>(null);
-  const [datasetCount, setDatasetCount] = useState<number | null>(null);
+  const [overview, setOverview] = useState<DashboardOverview | null>(null);
+  const [overviewLoading, setOverviewLoading] = useState(false);
+  const [overviewError, setOverviewError] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
+
+  async function loadOverview() {
+    setOverviewLoading(true);
+    setOverviewError(false);
+    try {
+      const response = await fetch("/api/dashboard/overview", { cache: "no-store" });
+      if (response.status === 401) {
+        router.replace("/login");
+        return;
+      }
+      if (!response.ok) throw new Error("Overview is unavailable");
+      setOverview((await response.json()) as DashboardOverview);
+    } catch {
+      setOverviewError(true);
+    } finally {
+      setOverviewLoading(false);
+    }
+  }
 
   async function loadSession() {
     setLoading(true);
@@ -45,30 +68,7 @@ export function DashboardShell({ children }: Readonly<{ children?: React.ReactNo
       }
       if (!response.ok) throw new Error("Session check failed");
       setUser((await response.json()) as PublicUser);
-      if (pathname === "/dashboard") {
-        // Keep BFF lookups sequential so an expired rotating refresh cookie cannot
-        // be refreshed concurrently by several summary requests.
-        const catalog = await fetch("/api/satellites?page_size=1", { cache: "no-store" }).catch(() => null);
-        if (catalog?.ok) {
-          const summary: unknown = await catalog.json().catch(() => null);
-          if (summary && typeof summary === "object" && "count" in summary && typeof summary.count === "number") setSatelliteCount(summary.count);
-        }
-        const observations = await fetch("/api/orbital-data?page_size=1", { cache: "no-store" }).catch(() => null);
-        if (observations?.ok) {
-          const summary: unknown = await observations.json().catch(() => null);
-          if (summary && typeof summary === "object" && "count" in summary && typeof summary.count === "number") setObservationCount(summary.count);
-        }
-        const weather = await fetch("/api/space-weather?page_size=1", { cache: "no-store" }).catch(() => null);
-        if (weather?.ok) {
-          const summary: unknown = await weather.json().catch(() => null);
-          if (summary && typeof summary === "object" && "count" in summary && typeof summary.count === "number") setSpaceWeatherCount(summary.count);
-        }
-        const datasets = await fetch("/api/datasets?page_size=1", { cache: "no-store" }).catch(() => null);
-        if (datasets?.ok) {
-          const summary: unknown = await datasets.json().catch(() => null);
-          if (summary && typeof summary === "object" && "count" in summary && typeof summary.count === "number") setDatasetCount(summary.count);
-        }
-      }
+      if (pathname === "/dashboard") void loadOverview();
     } catch {
       setSessionError(true);
     } finally {
@@ -175,31 +175,38 @@ export function DashboardShell({ children }: Readonly<{ children?: React.ReactNo
             <div className="welcome-orbit" aria-hidden="true"><OrbitGraphic /></div>
           </section>
 
-          <section className="metric-grid" aria-label="Workspace data availability">
-            <MetricCard icon="satellite" label="Catalog satellites" value={satelliteCount === null ? "—" : satelliteCount.toLocaleString()} note={satelliteCount === null ? "Catalog count unavailable" : "Shared catalog records"} />
-            <MetricCard icon="orbit" label="Orbital observations" value={observationCount === null ? "—" : observationCount.toLocaleString()} note={observationCount === null ? "Record count unavailable" : "Stored TLE snapshots"} />
-            <MetricCard icon="sun" label="Space-weather records" value={spaceWeatherCount === null ? "—" : spaceWeatherCount.toLocaleString()} note={spaceWeatherCount === null ? "Record count unavailable" : "Stored daily records"} />
-            <MetricCard icon="database" label="Your datasets" value={datasetCount === null ? "—" : datasetCount.toLocaleString()} note={datasetCount === null ? "Private record count unavailable" : "Private to your account"} />
+          <section className="metric-grid dashboard-metrics" aria-label="Workspace data availability">
+            <MetricCard icon="satellite" label="Catalog satellites" value={displayCount(overview?.counts.satellites)} note="Shared catalog records" />
+            <MetricCard icon="orbit" label="Orbital observations" value={displayCount(overview?.counts.orbitalObservations)} note="Stored TLE snapshots" />
+            <MetricCard icon="sun" label="Space-weather records" value={displayCount(overview?.counts.spaceWeather)} note="Stored daily records" />
+            <MetricCard icon="database" label="Your datasets" value={displayCount(overview?.counts.datasets)} note="Private to your account" />
+            <MetricCard icon="layers" label="Model versions" value={displayCount(overview?.counts.models)} note="Registered to your account" />
+            <MetricCard icon="chart" label="Saved predictions" value={displayCount(overview?.counts.predictions)} note="Private model estimates" />
           </section>
 
           <div className="dashboard-lower">
             <section className="panel" aria-labelledby="activity-title">
               <div className="panel-head"><h2 id="activity-title">Recent activity</h2><span>Workspace feed</span></div>
-              <div className="empty-state">
-                <span className="empty-graphic"><ActivityIcon /></span>
-                <strong>No activity to display yet</strong>
-                <p>Validated datasets, training runs, and prediction requests will appear here as those modules become available in the workspace.</p>
-              </div>
+              {overviewLoading && <div className="activity-state" role="status">Loading recent jobs and predictions…</div>}
+              {overviewError && !overviewLoading && <div className="activity-state"><strong>Activity feed unavailable</strong><p>Workspace totals could not be loaded right now.</p><button type="button" onClick={() => void loadOverview()}>Retry</button></div>}
+              {overview && !overviewLoading && overview.activities.length === 0 && <div className="empty-state"><span className="empty-graphic"><ActivityIcon /></span><strong>No recent jobs or predictions</strong><p>Training runs and saved estimates will appear here as your workspace produces activity.</p></div>}
+              {overview && overview.activities.length > 0 && <div className="activity-list">{overview.activities.map((activity) => <Link className="activity-item" key={activity.id} href={activity.type === "prediction" ? "/predictions" : "/model-lab"}>
+                <span className={`activity-icon ${activity.type}`}><NavIcon name={activity.type === "prediction" ? "chart" : "cpu"} /></span>
+                <span className="activity-copy"><strong>{activity.title}</strong><small>{activity.detail} · {formatActivityTime(activity.created_at)}</small></span>
+                <span className={`activity-status ${activity.type === "prediction" ? "estimate" : activity.status.toLowerCase()}`}>{formatStatus(activity.status)}</span>
+              </Link>)}</div>}
+              {overview?.unavailable.length ? <p className="overview-partial-note">Some data services did not respond; totals and activity may be incomplete.</p> : null}
             </section>
             <section className="panel" aria-labelledby="readiness-title">
               <div className="panel-head"><h2 id="readiness-title">Workspace readiness</h2><span>Setup</span></div>
               <div className="availability-list">
                 <Availability label="Account access" state="Ready" ready />
-                <Availability label="Satellite catalog" state="Connected" ready />
-                <Availability label="Orbital history" state="Connected" ready />
-                <Availability label="Space weather" state="Connected" ready />
-                <Availability label="Private datasets" state="Available" ready />
-                <Availability label="Model artifacts" state="Not trained" />
+                <Availability label="Satellite catalog" state={availability(overview?.counts.satellites)} ready={overview?.counts.satellites !== null && overview?.counts.satellites !== undefined} />
+                <Availability label="Orbital history" state={availability(overview?.counts.orbitalObservations)} ready={overview?.counts.orbitalObservations !== null && overview?.counts.orbitalObservations !== undefined} />
+                <Availability label="Space weather" state={availability(overview?.counts.spaceWeather)} ready={overview?.counts.spaceWeather !== null && overview?.counts.spaceWeather !== undefined} />
+                <Availability label="Private datasets" state={availability(overview?.counts.datasets)} ready={overview?.counts.datasets !== null && overview?.counts.datasets !== undefined} />
+                <Availability label="Model registry" state={availability(overview?.counts.models)} ready={overview?.counts.models !== null && overview?.counts.models !== undefined} />
+                <Availability label="Prediction history" state={availability(overview?.counts.predictions)} ready={overview?.counts.predictions !== null && overview?.counts.predictions !== undefined} />
               </div>
             </section>
           </div>
@@ -216,6 +223,24 @@ function MetricCard({ icon, label, value = "—", note = "Awaiting connected dat
 
 function Availability({ label, state, ready = false }: { label: string; state: string; ready?: boolean }) {
   return <div className="availability-row"><span className="availability-label"><span className={`availability-mark${ready ? " ready" : ""}`} />{label}</span><span className={`availability-state${ready ? " ready-text" : ""}`}>{state}</span></div>;
+}
+
+function displayCount(value: number | null | undefined) {
+  return value === null || value === undefined ? "—" : new Intl.NumberFormat("en").format(value);
+}
+
+function availability(value: number | null | undefined) {
+  return value === null || value === undefined ? "Unavailable" : "Connected";
+}
+
+function formatActivityTime(value: string) {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "Time unavailable";
+  return new Intl.DateTimeFormat("en", { dateStyle: "medium", timeStyle: "short" }).format(date);
+}
+
+function formatStatus(value: string) {
+  return value.toLowerCase().split(/[_\s]+/).map((part) => part.charAt(0).toUpperCase() + part.slice(1)).join(" ");
 }
 
 function NavIcon({ name }: { name: IconName }) {
