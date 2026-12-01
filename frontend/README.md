@@ -1,6 +1,6 @@
 # AeroDK web client
 
-The frontend is a Next.js App Router application. It provides sign-in and registration flows, an authenticated dashboard, a searchable satellite catalog explorer, and a TLE orbital history explorer. Space-weather measurements remain unavailable until that API is connected.
+The frontend is a Next.js App Router application. It provides sign-in and registration flows, an authenticated dashboard, a searchable satellite catalog explorer, a TLE orbital history explorer, and a daily space weather explorer. The dashboard shows live record totals where APIs are connected.
 
 ## Run with Compose
 
@@ -32,3 +32,5 @@ The dashboard fetches the current profile through the BFF. Logout attempts Djang
 The `/satellites` explorer forwards only supported search, object type, ordering, and pagination parameters to Django's authenticated shared catalog endpoint. It displays catalog identity and enabled state; it does not imply that catalog entries are current orbital observations or operational status.
 
 The `/orbital-data` view searches the satellite catalog before requesting stored observations. Its altitude plot is calculated from TLE mean elements and is explicitly presented as an approximate derived value. Raw TLE lines and source references remain available in each record.
+
+The `/space-weather` view plots paginated daily F10.7 flux and Ap records with optional date bounds. It preserves the reported values and source references and does not interpolate missing days or claim the indices are direct atmospheric drag measurements.
