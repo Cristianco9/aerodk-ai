@@ -34,3 +34,5 @@ Authenticated users can upload validated AeroDK supervised-learning CSV files th
 The independent NumPy package under `ml/src/aerodecay/data/` loads the same supervised CSV contract, groups train/validation/test splits by satellite, and fits feature scaling from training rows only. Setup, usage, ablation, and scientific limits are documented in [docs/machine-learning/data-preparation.md](docs/machine-learning/data-preparation.md).
 
 The hand-built NumPy MLP regressor provides a seeded 10→32→16→1 forward pass and manual MSE backpropagation. See [docs/machine-learning/mlp.md](docs/machine-learning/mlp.md) for its API and scope.
+
+Mini-batch optimization, validation-based early stopping, and safe model-parameter checkpoints are documented in [docs/machine-learning/training.md](docs/machine-learning/training.md).
