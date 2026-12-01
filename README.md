@@ -38,3 +38,5 @@ The hand-built NumPy MLP regressor provides a seeded 10→32→16→1 forward pa
 Mini-batch optimization, validation-based early stopping, and safe model-parameter checkpoints are documented in [docs/machine-learning/training.md](docs/machine-learning/training.md).
 
 Test-set MAE, RMSE, R², residual summaries by satellite, persistence and linear baselines, and SVG diagnostic plots are covered in [docs/machine-learning/evaluation.md](docs/machine-learning/evaluation.md).
+
+The `aerodecay.experiments` package runs reproducible full-feature and orbital-only ablations, records dataset identity and configuration, and can persist best-epoch artifacts. See [docs/machine-learning/experiments.md](docs/machine-learning/experiments.md).
