@@ -1,4 +1,5 @@
 from django.urls import path
+from rest_framework.routers import SimpleRouter
 
 from apps.users.views import (
     LogoutView,
@@ -9,6 +10,11 @@ from apps.users.views import (
 )
 from .views import ApiIndexView
 
+from apps.satellites.views import SatelliteViewSet
+
+router = SimpleRouter()
+router.register("satellites", SatelliteViewSet, basename="satellite")
+
 urlpatterns = [
     path("", ApiIndexView.as_view(), name="api-v1-index"),
     path("auth/register/", RegistrationView.as_view(), name="auth-register"),
@@ -16,4 +22,5 @@ urlpatterns = [
     path("auth/token/refresh/", TokenRefreshView.as_view(), name="auth-token-refresh"),
     path("auth/logout/", LogoutView.as_view(), name="auth-logout"),
     path("auth/profile/", ProfileView.as_view(), name="auth-profile"),
+    *router.urls,
 ]
