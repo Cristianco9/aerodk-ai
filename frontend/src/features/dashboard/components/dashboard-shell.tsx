@@ -1,17 +1,18 @@
 "use client";
 
-import { useRouter } from "next/navigation";
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
 import { Brand } from "@/features/auth/components/brand";
 import type { PublicUser } from "@/lib/auth/types";
 
 type IconName = "grid" | "satellite" | "orbit" | "sun" | "database" | "layers" | "chart" | "cpu";
-type NavigationItem = { label: string; icon: IconName; active?: boolean };
+type NavigationItem = { label: string; icon: IconName; href?: string };
 
 const navigation: NavigationItem[] = [
-  { label: "Mission desk", icon: "grid", active: true },
-  { label: "Satellites", icon: "satellite" },
+  { label: "Mission desk", icon: "grid", href: "/dashboard" },
+  { label: "Satellites", icon: "satellite", href: "/satellites" },
   { label: "Orbital data", icon: "orbit" },
   { label: "Space weather", icon: "sun" },
   { label: "Datasets", icon: "database" },
@@ -20,11 +21,13 @@ const navigation: NavigationItem[] = [
   { label: "Training jobs", icon: "cpu" },
 ] as const;
 
-export function DashboardShell() {
+export function DashboardShell({ children }: Readonly<{ children?: React.ReactNode }>) {
   const router = useRouter();
+  const pathname = usePathname();
   const [user, setUser] = useState<PublicUser | null>(null);
   const [loading, setLoading] = useState(true);
   const [sessionError, setSessionError] = useState(false);
+  const [satelliteCount, setSatelliteCount] = useState<number | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
 
@@ -39,6 +42,15 @@ export function DashboardShell() {
       }
       if (!response.ok) throw new Error("Session check failed");
       setUser((await response.json()) as PublicUser);
+      if (pathname === "/dashboard") {
+        const catalog = await fetch("/api/satellites?page_size=1", { cache: "no-store" }).catch(() => null);
+        if (catalog?.ok) {
+          const summary: unknown = await catalog.json().catch(() => null);
+          if (summary && typeof summary === "object" && "count" in summary && typeof summary.count === "number") {
+            setSatelliteCount(summary.count);
+          }
+        }
+      }
     } catch {
       setSessionError(true);
     } finally {
@@ -94,11 +106,14 @@ export function DashboardShell() {
           <ul className="nav-list">
             {navigation.map((item) => (
               <li key={item.label}>
-                <span className={`nav-item${item.active ? " current" : " disabled"}`} aria-current={item.active ? "page" : undefined} aria-disabled={!item.active}>
+                {item.href ? <Link className={`nav-item${pathname === item.href ? " current" : ""}`} href={item.href} aria-current={pathname === item.href ? "page" : undefined}>
                   <span className="nav-icon"><NavIcon name={item.icon} /></span>
                   <span>{item.label}</span>
-                  {!item.active && <span className="nav-soon">Soon</span>}
-                </span>
+                </Link> : <span className="nav-item disabled" aria-disabled="true">
+                  <span className="nav-icon"><NavIcon name={item.icon} /></span>
+                  <span>{item.label}</span>
+                  <span className="nav-soon">Soon</span>
+                </span>}
               </li>
             ))}
           </ul>
@@ -106,7 +121,7 @@ export function DashboardShell() {
         <div className="sidebar-bottom">
           <div className="data-status">
             <span className="status-dot" />
-            <span><strong>API connected</strong><small>Account session verified<br />Scientific modules are being added</small></span>
+            <span><strong>AeroDK API</strong><small>Account session verified<br />Catalog access available</small></span>
           </div>
           <div className="sidebar-user">
             <span className="user-avatar">{initials}</span>
@@ -122,12 +137,12 @@ export function DashboardShell() {
         <header className="topbar">
           <div className="breadcrumb-wrap">
             <button className="mobile-menu-button" aria-label="Open navigation" aria-controls="primary-navigation" aria-expanded={menuOpen} onClick={() => setMenuOpen(true)}><MenuIcon /></button>
-            <div className="breadcrumb">AERODK <span>/</span> <strong>MISSION DESK</strong></div>
+            <div className="breadcrumb">AERODK <span>/</span> <strong>{pathname === "/satellites" ? "SATELLITES" : "MISSION DESK"}</strong></div>
           </div>
           <div className="topbar-meta"><span className="secure-pill"><span /> SECURE SESSION</span><span className="top-date">{today}</span></div>
         </header>
 
-        <div className="dashboard-content">
+        {children ?? <div className="dashboard-content">
           <div className="page-heading">
             <div><span className="form-kicker">OVERVIEW / ACCOUNT</span><h1>Mission desk</h1><p>Welcome back, {displayName}. Your workspace is ready.</p></div>
             <div className="date-chip"><CalendarIcon /> {today.toUpperCase()}</div>
@@ -143,7 +158,7 @@ export function DashboardShell() {
           </section>
 
           <section className="metric-grid" aria-label="Workspace data availability">
-            <MetricCard icon="satellite" label="Satellites tracked" />
+            <MetricCard icon="satellite" label="Catalog satellites" value={satelliteCount === null ? "—" : satelliteCount.toLocaleString()} note={satelliteCount === null ? "Catalog count unavailable" : "Shared catalog records"} />
             <MetricCard icon="orbit" label="Orbital observations" />
             <MetricCard icon="sun" label="Space-weather records" />
             <MetricCard icon="layers" label="Active model versions" />
@@ -162,7 +177,7 @@ export function DashboardShell() {
               <div className="panel-head"><h2 id="readiness-title">Workspace readiness</h2><span>Setup</span></div>
               <div className="availability-list">
                 <Availability label="Account access" state="Ready" ready />
-                <Availability label="Satellite catalog" state="Not connected" />
+                <Availability label="Satellite catalog" state="Connected" ready />
                 <Availability label="Orbital history" state="Not connected" />
                 <Availability label="Space weather" state="Not connected" />
                 <Availability label="Model artifacts" state="Not trained" />
@@ -170,14 +185,14 @@ export function DashboardShell() {
             </section>
           </div>
           <div className="science-note"><InfoIcon /><span><strong>Scientific context.</strong> Model outputs are estimates. They are not operational ephemerides, guaranteed measurements, or calibrated uncertainty bounds.</span></div>
-        </div>
+        </div>}
       </main>
     </div>
   );
 }
 
-function MetricCard({ icon, label }: { icon: IconName; label: string }) {
-  return <article className="metric-card"><div className="metric-head"><span>{label}</span><span className="metric-icon"><NavIcon name={icon} /></span></div><div className="metric-value" aria-label="No data available">—</div><div className="metric-note">Awaiting connected data</div></article>;
+function MetricCard({ icon, label, value = "—", note = "Awaiting connected data" }: { icon: IconName; label: string; value?: string; note?: string }) {
+  return <article className="metric-card"><div className="metric-head"><span>{label}</span><span className="metric-icon"><NavIcon name={icon} /></span></div><div className="metric-value" aria-label={value === "—" ? "No data available" : `${value} catalog satellites`}>{value}</div><div className="metric-note">{note}</div></article>;
 }
 
 function Availability({ label, state, ready = false }: { label: string; state: string; ready?: boolean }) {
