@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass
 from pathlib import Path
+from collections.abc import Callable
 
 import numpy as np
 
@@ -23,6 +24,7 @@ class TrainingResult:
     best_epoch: int
     best_validation_loss: float
     stopped_early: bool
+    cancelled: bool = False
 
 
 class MLPTrainer:
@@ -59,6 +61,7 @@ class MLPTrainer:
         y_train: np.ndarray,
         x_validation: np.ndarray,
         y_validation: np.ndarray,
+        should_cancel: Callable[[], bool] | None = None,
     ) -> TrainingResult:
         train_x = model._features(x_train)
         train_y = model._targets(y_train, train_x.shape[0])
@@ -71,6 +74,7 @@ class MLPTrainer:
         stale_epochs = 0
         history = []
         stopped_early = False
+        cancelled = False
 
         for epoch in range(1, self.epochs + 1):
             indices = rng.permutation(train_x.shape[0])
@@ -97,9 +101,12 @@ class MLPTrainer:
                 if stale_epochs >= self.patience:
                     stopped_early = epoch < self.epochs
                     break
+            if should_cancel is not None and should_cancel():
+                cancelled = True
+                break
 
         # A finite validation score must be observed before a best model exists.
         if best_state is None:
             raise ValueError("Training did not produce a finite validation loss.")
         model.load_state_dict(best_state)
-        return TrainingResult(tuple(history), best_epoch, best_loss, stopped_early)
+        return TrainingResult(tuple(history), best_epoch, best_loss, stopped_early, cancelled)

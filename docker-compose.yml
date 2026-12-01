@@ -1,5 +1,19 @@
 
 services:
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    networks:
+      - backend_network
+
   db:
     image: postgres:17
     restart: unless-stopped
@@ -34,9 +48,13 @@ services:
       DEBUG: ${DEBUG:-True}
       ALLOWED_HOSTS: ${ALLOWED_HOSTS:-localhost,127.0.0.1,backend}
       DATABASE_URL: postgres://${POSTGRES_USER:-aerodk_user}:${POSTGRES_PASSWORD:-local-development-password}@db:5432/${POSTGRES_DB:-aerodk_db}
+      CELERY_BROKER_URL: redis://redis:6379/0
+      CELERY_RESULT_BACKEND: redis://redis:6379/1
       DJANGO_SETTINGS_MODULE: config.settings.development
     depends_on:
       db:
+        condition: service_healthy
+      redis:
         condition: service_healthy
     ports:
       - "127.0.0.1:8000:8000"
@@ -49,9 +67,39 @@ services:
     networks:
       - backend_network
 
+  worker:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    restart: unless-stopped
+    env_file:
+      - path: .env
+        required: false
+    volumes:
+      - dataset_uploads:/app/private_media
+    environment:
+      SECRET_KEY: ${SECRET_KEY:-development-only-secret-key-change-before-sharing}
+      DEBUG: ${DEBUG:-True}
+      DATABASE_URL: postgres://${POSTGRES_USER:-aerodk_user}:${POSTGRES_PASSWORD:-local-development-password}@db:5432/${POSTGRES_DB:-aerodk_db}
+      CELERY_BROKER_URL: redis://redis:6379/0
+      CELERY_RESULT_BACKEND: redis://redis:6379/1
+      DJANGO_SETTINGS_MODULE: config.settings.development
+    command: ["celery", "-A", "config", "worker", "--loglevel=INFO", "--concurrency=1"]
+    cpus: 1.0
+    mem_limit: 1g
+    stop_grace_period: 65s
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - backend_network
+
 volumes:
   postgres_data:
   dataset_uploads:
+  redis_data:
 
 networks:
   backend_network:

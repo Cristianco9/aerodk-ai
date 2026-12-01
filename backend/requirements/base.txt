@@ -4,3 +4,5 @@ djangorestframework-simplejwt
 django-environ
 django-cors-headers
 psycopg[binary]
+celery[redis]>=5.4,<6
+numpy>=2.1,<3.0

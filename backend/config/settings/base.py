@@ -55,6 +55,7 @@ INSTALLED_APPS = [
     "apps.space_weather",
     "apps.datasets",
     "apps.predictions",
+    "apps.training",
 ]
 
 MIDDLEWARE = [
@@ -141,6 +142,8 @@ MAX_DATASET_UPLOAD_BYTES = 5 * 1024 * 1024
 MAX_DATASET_ROWS = 50_000
 DATA_UPLOAD_MAX_MEMORY_SIZE = MAX_DATASET_UPLOAD_BYTES + 256 * 1024
 FILE_UPLOAD_MAX_MEMORY_SIZE = 1024 * 1024
+CELERY_BROKER_URL = env("CELERY_BROKER_URL", default="redis://localhost:6379/0")
+CELERY_RESULT_BACKEND = env("CELERY_RESULT_BACKEND", default="redis://localhost:6379/1")
 
 
 REST_FRAMEWORK = {
@@ -161,6 +164,7 @@ REST_FRAMEWORK = {
         "auth": "10/minute",
         "register": "5/hour",
         "datasets": "10/hour",
+        "training_jobs": "5/hour",
     },
 }
 

@@ -49,6 +49,20 @@ class TrainingTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             MLPTrainer(learning_rate=0)
 
+    def test_fit_stops_at_epoch_boundary_when_cancelled(self):
+        model = MLPRegressor(input_size=2, hidden_sizes=(3,), seed=4)
+        trainer = MLPTrainer(epochs=10, patience=10)
+        result = trainer.fit(
+            model,
+            self.x[:10],
+            self.y[:10],
+            self.x[10:20],
+            self.y[10:20],
+            should_cancel=lambda: True,
+        )
+        self.assertTrue(result.cancelled)
+        self.assertEqual(len(result.history), 1)
+
 
 if __name__ == "__main__":
     unittest.main()

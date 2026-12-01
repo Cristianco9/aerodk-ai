@@ -2,6 +2,8 @@
 
 `MLPTrainer` trains the NumPy regressor using deterministic shuffled mini-batches. It records mean squared error for training and validation data after each epoch, stops after `patience` epochs without an improvement of at least `min_delta`, and restores the parameters from the best validation epoch.
 
+The optional `should_cancel` callback is checked at epoch boundaries. An asynchronous job runner can use it to stop work cooperatively while preserving the best completed validation state.
+
 ```python
 from aerodecay.neural_network import MLPRegressor, MLPTrainer
 

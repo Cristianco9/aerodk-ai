@@ -1,0 +1,59 @@
+from django.utils import timezone
+from rest_framework import status, viewsets
+from rest_framework.decorators import action
+from rest_framework.permissions import IsAuthenticated
+from rest_framework.response import Response
+from rest_framework.throttling import ScopedRateThrottle
+
+from .models import TrainingJob
+from .serializers import TrainingJobCreateSerializer, TrainingJobSerializer
+from .services import TrainingQueueError, cancel_training_job, create_training_job
+
+
+class TrainingJobViewSet(viewsets.GenericViewSet):
+    permission_classes = [IsAuthenticated]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "training_jobs"
+    lookup_field = "public_id"
+    lookup_url_kwarg = "public_id"
+
+    def get_queryset(self):
+        return TrainingJob.objects.filter(owner=self.request.user).select_related("dataset", "model_version")
+
+    def get_serializer_class(self):
+        return TrainingJobCreateSerializer if self.action == "create" else TrainingJobSerializer
+
+    def list(self, request):
+        jobs = self.get_queryset()
+        return Response(TrainingJobSerializer(jobs, many=True).data)
+
+    def retrieve(self, request, public_id=None):
+        job = self.get_object()
+        return Response(TrainingJobSerializer(job).data)
+
+    def create(self, request):
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        values = serializer.validated_data
+        configuration = {key: values[key] for key in ("seed", "epochs", "batch_size", "patience", "learning_rate")}
+        try:
+            job = create_training_job(
+                owner=request.user,
+                dataset=values["dataset"],
+                name=values["name"],
+                feature_set=values["feature_set"],
+                configuration=configuration,
+            )
+        except TrainingQueueError as exc:
+            return Response({"detail": str(exc)}, status=status.HTTP_429_TOO_MANY_REQUESTS)
+        job.refresh_from_db()
+        return Response(TrainingJobSerializer(job).data, status=status.HTTP_202_ACCEPTED)
+
+    @action(detail=True, methods=["post"])
+    def cancel(self, request, public_id=None):
+        job = self.get_object()
+        try:
+            job = cancel_training_job(job)
+        except TrainingQueueError as exc:
+            return Response({"detail": str(exc)}, status=status.HTTP_409_CONFLICT)
+        return Response(TrainingJobSerializer(job).data)
