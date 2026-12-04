@@ -654,6 +654,22 @@ button, input, select, textarea { font-size: max(16px, 1em); }
 .trajectory-table-scroll td { color: #c3d0d2; font-size: 15px; }
 .trajectory-table-scroll tbody tr:last-child th, .trajectory-table-scroll tbody tr:last-child td { border-bottom: 0; }
 .orbital-trajectory-facts { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.orbital-trajectory-svg { min-height: 320px; background: #071522; }
+.orbital-derived-charts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.trajectory-chart-card, .trajectory-elements-section { min-width: 0; padding: clamp(15px, 2.5vw, 22px); border: 1px solid #293f50; border-radius: 12px; background: #0d1d2a; }
+.trajectory-chart-card h3, .trajectory-elements-section h3 { margin: 0; color: #f1f5f2; font-size: 20px; }
+.trajectory-chart-card > p, .trajectory-elements-section > div:first-child p { min-height: 42px; margin: 6px 0 9px; color: #aab9bf; font-size: 14px; line-height: 1.5; }
+.trajectory-chart-card svg { display: block; width: 100%; height: auto; overflow: visible; }
+.trajectory-grid-line { stroke: #2a4150; stroke-width: 1; }.trajectory-axis-line { stroke: #718891; stroke-width: 1; }
+.trajectory-axis-label { fill: #bac9cc; font: 12px ui-monospace, monospace; }
+.trajectory-chart-legend { display: flex; gap: 16px; margin: 8px 0; color: #d8e2e2; font-size: 14px; }
+.trajectory-chart-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.trajectory-chart-legend i { display: block; width: 18px; height: 3px; border-radius: 2px; }.perigee-line { background: #ffad78; }.apogee-line { background: #62c4dd; }
+.trajectory-elements-section { display: grid; gap: 12px; }
+.trajectory-elements-section > div:first-child p { min-height: 0; margin-bottom: 0; }
+.trajectory-waiting-note { margin: 0; padding: 16px; border-left: 3px solid #a8cb68; color: #d5e1e2; background: #102331; font-size: 16px; }
+.trajectory-risk-note { margin: 0; padding: 15px 17px; border: 1px solid #a95243; border-left: 5px solid #f08069; border-radius: 8px; color: #ffe4da; background: #351f25; font-size: 16px; line-height: 1.5; }
+.trajectory-risk-note strong { color: #ffab98; }
 .orbital-trajectory .classroom-note { margin: 0; color: #aab9bf; }
 
 .training-observatory { display: grid; gap: 22px; margin-top: 24px; padding: clamp(18px, 3vw, 30px); border: 1px solid #304353; border-radius: 16px; color: #e5eef0; background: linear-gradient(150deg, #101e2a, #0b1722 72%); box-shadow: 0 18px 48px rgba(10,28,40,.13); }
@@ -734,6 +750,7 @@ button, input, select, textarea { font-size: max(16px, 1em); }
 @media (max-width: 760px) {
   .classroom-steps, .classroom-input-grid, .classroom-metrics, .classroom-training-stats, .classroom-evaluation-chart { grid-template-columns: 1fr; }
   .orbital-trajectory-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .orbital-derived-charts { grid-template-columns: 1fr; }
   .classroom-home .page-heading, .classroom-page .page-heading { align-items: start; }
   .classroom-step { min-height: 105px; padding: 17px; }
   .classroom-step strong { font-size: 20px; }
