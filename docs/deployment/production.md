@@ -65,3 +65,7 @@ scripts/restore-production.sh --confirm backups/aerodk-<timestamp>.tar.gz
 ```
 
 Restore replaces the configured database and private media volume. After it finishes, verify account access, dataset listing, model artifact integrity, and inference with a known fixture before restarting backend and worker. Test this procedure against an isolated environment before depending on it for disaster recovery.
+
+### Isolated recovery drill
+
+On 2026-12-04, the backup and restore scripts were exercised in a disposable Compose project with a synthetic PostgreSQL marker row and private-volume file. The archive checksum verification passed. Both values were changed after backup, then `restore-production.sh --confirm` restored the original row and file. The disposable containers, networks, and volumes were removed afterward. This verifies the local archive/restore path; it does not verify a real production dataset, off-host storage, encryption, retention, or recovery time objectives.
