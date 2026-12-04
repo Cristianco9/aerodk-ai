@@ -654,7 +654,24 @@ button, input, select, textarea { font-size: max(16px, 1em); }
 .trajectory-table-scroll td { color: #c3d0d2; font-size: 15px; }
 .trajectory-table-scroll tbody tr:last-child th, .trajectory-table-scroll tbody tr:last-child td { border-bottom: 0; }
 .orbital-trajectory-facts { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.orbital-trajectory-svg { min-height: 320px; background: #071522; }
+.orbital-trajectory-facts > div > span { color: #b9cbd0; font-size: 15px; line-height: 1.35; }
+.orbital-trajectory-facts > div > strong { color: #f4f7f3; font-size: clamp(20px, 2.2vw, 25px); line-height: 1.2; font-variant-numeric: tabular-nums; }
+.orbital-live-layout { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(255px, .75fr); align-items: stretch; gap: 14px; }
+.orbital-trajectory-svg { width: 100%; min-width: 0; min-height: 0; aspect-ratio: 820 / 500; background: #071522; }
+.orbital-telemetry { display: grid; align-content: start; gap: 10px; min-width: 0; padding: 17px; border: 1px solid #304a59; border-radius: 12px; color: #e9f1f1; background: linear-gradient(160deg, #102331, #0a1824); font-variant-numeric: tabular-nums; }
+.telemetry-header { display: flex; align-items: center; gap: 10px; padding-bottom: 10px; border-bottom: 1px solid #304654; }
+.telemetry-header > div { display: grid; gap: 4px; }
+.telemetry-header strong { color: #dff2ca; font: 700 14px ui-monospace, monospace; letter-spacing: .06em; }
+.telemetry-header small { color: #adc0c4; font-size: 12px; }
+.telemetry-live-dot { width: 10px; height: 10px; flex: 0 0 10px; border-radius: 50%; background: #a9ef75; box-shadow: 0 0 0 4px #a9ef7528; animation: telemetry-pulse 1.5s ease-in-out infinite; }
+@keyframes telemetry-pulse { 50% { box-shadow: 0 0 0 7px #a9ef7510; opacity: .7; } }
+.telemetry-primary { display: grid; gap: 3px; padding: 10px 12px; border: 1px solid #344c5b; border-radius: 8px; background: #132936; }
+.telemetry-primary span { color: #b7c8cb; font-size: 13px; }
+.telemetry-primary strong { color: #d9fa91; font: 700 clamp(21px, 2.3vw, 27px) ui-monospace, monospace; }
+.orbital-telemetry dl { display: grid; gap: 2px; margin: 0; }
+.orbital-telemetry dl > div { display: flex; justify-content: space-between; gap: 8px; padding: 5px 0; border-bottom: 1px solid #263e4c; }
+.orbital-telemetry dt { color: #b4c5c9; font-size: 12px; }
+.orbital-telemetry dd { margin: 0; color: #f0f4ed; font: 600 12px ui-monospace, monospace; text-align: right; white-space: nowrap; }
 .orbital-derived-charts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
 .trajectory-chart-card, .trajectory-elements-section { min-width: 0; padding: clamp(15px, 2.5vw, 22px); border: 1px solid #293f50; border-radius: 12px; background: #0d1d2a; }
 .trajectory-chart-card h3, .trajectory-elements-section h3 { margin: 0; color: #f1f5f2; font-size: 20px; }
@@ -750,6 +767,10 @@ button, input, select, textarea { font-size: max(16px, 1em); }
 @media (max-width: 760px) {
   .classroom-steps, .classroom-input-grid, .classroom-metrics, .classroom-training-stats, .classroom-evaluation-chart { grid-template-columns: 1fr; }
   .orbital-trajectory-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .orbital-live-layout { grid-template-columns: 1fr; }
+  .orbital-telemetry { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .telemetry-header { grid-column: 1 / -1; }
+  .orbital-telemetry dl { grid-column: 1 / -1; }
   .orbital-derived-charts { grid-template-columns: 1fr; }
   .classroom-home .page-heading, .classroom-page .page-heading { align-items: start; }
   .classroom-step { min-height: 105px; padding: 17px; }
@@ -757,7 +778,7 @@ button, input, select, textarea { font-size: max(16px, 1em); }
   .classroom-history > div:first-child { align-items: start; flex-direction: column; }
   .classroom-chart-heading, .orbital-trajectory-heading { align-items: start; flex-direction: column; }
   .classroom-chart-legend { font-size: 14px; }
-  .orbital-trajectory-svg { min-height: 240px; }
+  .orbital-trajectory-svg { min-height: 0; }
   .training-kpi-grid, .training-run-details, .training-evaluation-grid, .selected-epoch-metrics, .training-glossary > div { grid-template-columns: 1fr; }
   .training-observatory-header, .training-chart-header { flex-direction: column; }
   .training-live-badge { align-self: start; }

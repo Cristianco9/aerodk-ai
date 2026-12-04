@@ -1,3 +1,7 @@
+"use client";
+
+import { useEffect, useState } from "react";
+
 type OrbitalFeatures = Record<string, number>;
 
 const EARTH_RADIUS_KM = 6371;
@@ -16,13 +20,26 @@ export function OrbitalTrajectory({ features, deltaA, horizonHours }: { features
   const earthRadius = EARTH_RADIUS_KM * scale;
   const currentOrbit = orbitSegments(currentAxis, eccentricity, inclination, raan, scale);
   const predictedOrbit = orbitSegments(predictedAxis, eccentricity, inclination, raan, scale);
-  const endAngle = ((meanMotion * horizonHours / 24) % 1) * Math.PI * 2;
-  const endPoint = projectOrbitPoint(predictedAxis, eccentricity, inclination, raan, endAngle, scale);
   const currentPoint = projectOrbitPoint(currentAxis, eccentricity, inclination, raan, 0, scale);
   const orbitalPeriodHours = meanMotion > 0 ? 24 / meanMotion : null;
   const isPrediction = deltaA !== null;
   const estimatedDelta = deltaA ?? 0;
   const predictedPerigeeAltitude = predictedAxis * (1 - eccentricity) - EARTH_RADIUS_KM;
+  const [simulationProgress, setSimulationProgress] = useState(0);
+  const simulationDurationMs = 30_000;
+  useEffect(() => {
+    const started = performance.now();
+    const timer = window.setInterval(() => setSimulationProgress(((performance.now() - started) % simulationDurationMs) / simulationDurationMs), 100);
+    return () => window.clearInterval(timer);
+  }, [altitude, eccentricity, inclination, raan, meanMotion, estimatedDelta, horizonHours]);
+  const simulationHours = simulationProgress * horizonHours;
+  const initialMotion = meanMotion || 24 / periodFromAxis(currentAxis);
+  const finalMotion = 24 / periodFromAxis(predictedAxis);
+  const turns = horizonHours / 24 * (initialMotion * simulationProgress + (finalMotion - initialMotion) * simulationProgress ** 2 / 2);
+  const trueAnomaly = turns * Math.PI * 2;
+  const liveAxis = currentAxis + estimatedDelta * simulationProgress;
+  const telemetry = orbitTelemetry(liveAxis, eccentricity, inclination, raan, trueAnomaly);
+  const livePoint = projectOrbitPoint(liveAxis, eccentricity, inclination, raan, trueAnomaly, scale);
 
   const rows = CHECKPOINTS.map((fraction) => {
     const time = horizonHours * fraction;
@@ -36,7 +53,7 @@ export function OrbitalTrajectory({ features, deltaA, horizonHours }: { features
     <div className="orbital-trajectory-heading"><div><span className="classroom-status-label">{isPrediction ? "RESULTADO DEL MODELO" : "VISTA PREVIA EN VIVO"}</span><h2 id="trajectory-title">Trayectoria orbital del satélite</h2><p>{isPrediction ? `Órbita estimada durante las próximas ${horizonHours} horas.` : "La gráfica cambia al editar los parámetros. Calcula la predicción para ver el efecto estimado del modelo."}</p></div>
       <div className="orbit-legend"><span><i className="orbit-legend-current"/>Órbita de entrada</span>{isPrediction && <span><i className="orbit-legend-predicted"/>Órbita estimada</span>}</div>
     </div>
-    <svg className="orbital-trajectory-svg" viewBox="0 0 820 500" role="img" aria-label={isPrediction ? `Comparación de órbitas; cambio estimado de semieje ${estimatedDelta.toFixed(2)} kilómetros, horizonte ${horizonHours} horas` : `Vista previa de la órbita ingresada, altitud ${altitude.toFixed(1)} kilómetros`}>
+    <div className="orbital-live-layout"><svg className="orbital-trajectory-svg" viewBox="0 0 820 500" role="img" aria-label={isPrediction ? `Comparación de órbitas; cambio estimado de semieje ${estimatedDelta.toFixed(2)} kilómetros, horizonte ${horizonHours} horas` : `Vista previa de la órbita ingresada, altitud ${altitude.toFixed(1)} kilómetros`}>
       <defs>
         <radialGradient id="earth-fill" cx="32%" cy="28%"><stop offset="0" stopColor="#4389a1"/><stop offset=".55" stopColor="#174765"/><stop offset="1" stopColor="#0b2238"/></radialGradient>
         <radialGradient id="earth-glow"><stop offset=".68" stopColor="#39b3d0" stopOpacity="0"/><stop offset="1" stopColor="#39b3d0" stopOpacity=".3"/></radialGradient>
@@ -59,14 +76,29 @@ export function OrbitalTrajectory({ features, deltaA, horizonHours }: { features
       </g>
       {currentOrbit.front.map((path, index) => <path key={`current-front-${index}`} d={path} fill="none" stroke="#9fe9fa" strokeWidth="3.5" strokeDasharray="9 5" strokeLinecap="round"/>)}
       {isPrediction && predictedOrbit.front.map((path, index) => <path key={`predicted-front-${index}`} d={path} fill="none" stroke="#c5f26d" strokeWidth="4.5" strokeLinecap="round"/>)}
-      {isPrediction && <circle r="5" fill="#d7ff79" aria-hidden="true"><animateMotion path={predictedOrbit.front.join(" ")} dur="18s" repeatCount="indefinite"/></circle>}
-      <circle cx={currentPoint.x} cy={currentPoint.y} r="6" fill="#b9e8f1" stroke="#071522" strokeWidth="2"><title>Posición orbital de entrada</title></circle>
-      {isPrediction && <g transform={`translate(${endPoint.x} ${endPoint.y}) rotate(-35)`}>
-        <path d="M 0 -13 L 6 7 L 0 4 L -6 7 Z" fill="#d7ff79" stroke="#071522" strokeWidth="1.6"/><circle r="11" fill="none" stroke="#d7ff79" strokeOpacity=".45"/>
-        <title>Posición ilustrativa al finalizar el horizonte</title>
-      </g>}
+      {livePoint.depth < 0 && <SatelliteMarker point={livePoint}/>}
+      <circle cx={currentPoint.x} cy={currentPoint.y} r="4" fill="#b9e8f1" stroke="#071522" strokeWidth="2"><title>Posición inicial</title></circle>
       <g className="orbit-scene-caption"><circle cx="30" cy="34" r="4" fill="#62c4dd"/><text x="43" y="39">TIERRA</text><text x="790" y="39" textAnchor="end">HORIZONTE: {horizonHours} H</text></g>
-    </svg>
+    {livePoint.depth >= 0 && <SatelliteMarker point={livePoint}/>}</svg>
+      <aside className="orbital-telemetry" aria-label="Telemetría orbital actual">
+        <div className="telemetry-header"><span className="telemetry-live-dot"/><div><strong>TELEMETRÍA EN VIVO</strong><small>Simulación acelerada · 30 s = {horizonHours} h</small></div></div>
+        <div className="telemetry-primary"><span>Altitud actual simulada</span><strong>{telemetry.altitude.toFixed(2)} km</strong></div>
+        <div className="telemetry-primary"><span>Velocidad orbital</span><strong>{telemetry.speed.toFixed(3)} km/s</strong></div>
+        <dl>
+          <TelemetryRow label="Tiempo simulado" value={`${simulationHours.toFixed(2)} / ${horizonHours} h`}/>
+          <TelemetryRow label="Fase orbital" value={`${degrees360(trueAnomaly).toFixed(1)}°`}/>
+          <TelemetryRow label="Semieje actual" value={`${liveAxis.toFixed(2)} km`}/>
+          <TelemetryRow label="Velocidad radial" value={`${telemetry.radialVelocity.toFixed(4)} km/s`}/>
+          <TelemetryRow label="Velocidad transversal" value={`${telemetry.transverseVelocity.toFixed(4)} km/s`}/>
+          <TelemetryRow label="Movimiento medio" value={`${(24 / periodFromAxis(liveAxis)).toFixed(3)} rev/día`}/>
+          <TelemetryRow label="Coordenada X (ECI)" value={`${telemetry.x.toFixed(1)} km`}/>
+          <TelemetryRow label="Coordenada Y (ECI)" value={`${telemetry.y.toFixed(1)} km`}/>
+          <TelemetryRow label="Coordenada Z (ECI)" value={`${telemetry.z.toFixed(1)} km`}/>
+          <TelemetryRow label="Latitud inercial aprox." value={`${telemetry.latitude.toFixed(2)}°`}/>
+          <TelemetryRow label="Longitud inercial aprox." value={`${telemetry.longitude.toFixed(2)}°`}/>
+        </dl>
+      </aside>
+    </div>
     {isPrediction && predictedPerigeeAltitude <= 0 && <p className="trajectory-risk-note" role="alert"><strong>Intersección geométrica:</strong> con el semieje estimado y la excentricidad de entrada, el perigeo calculado cae dentro del radio terrestre. Es una alerta ilustrativa derivada; no equivale a un análisis de reentrada.</p>}
     <div className="orbital-trajectory-facts">
       <div><span>Altitud inicial</span><strong>{altitude.toFixed(1)} km</strong></div>
@@ -134,8 +166,36 @@ function projectOrbitPoint(axis: number, eccentricity: number, inclination: numb
 
 function finiteOr(value: number | undefined, fallback: number) { return typeof value === "number" && Number.isFinite(value) ? value : fallback; }
 function degrees(value: number) { return value * Math.PI / 180; }
+function degrees360(value: number) { return ((value * 180 / Math.PI) % 360 + 360) % 360; }
 function formatSigned(value: number) { return `${value > 0 ? "+" : value < 0 ? "−" : ""}${Math.abs(value).toFixed(2)}`; }
 function periodFromAxis(axisKm: number) { return 2 * Math.PI * Math.sqrt((axisKm ** 3) / 398600.4418) / 3600; }
+
+function orbitTelemetry(axis: number, eccentricity: number, inclination: number, raan: number, anomaly: number) {
+  const radius = axis * (1 - eccentricity ** 2) / (1 + eccentricity * Math.cos(anomaly));
+  const h = Math.sqrt(398600.4418 * axis * (1 - eccentricity ** 2));
+  const radialVelocity = 398600.4418 / h * eccentricity * Math.sin(anomaly);
+  const transverseVelocity = 398600.4418 / h * (1 + eccentricity * Math.cos(anomaly));
+  const xOrbital = radius * Math.cos(anomaly), yOrbital = radius * Math.sin(anomaly);
+  const x = Math.cos(raan) * xOrbital - Math.sin(raan) * Math.cos(inclination) * yOrbital;
+  const y = Math.sin(raan) * xOrbital + Math.cos(raan) * Math.cos(inclination) * yOrbital;
+  const z = Math.sin(inclination) * yOrbital;
+  return {
+    altitude: radius - EARTH_RADIUS_KM, speed: Math.hypot(radialVelocity, transverseVelocity), radialVelocity, transverseVelocity,
+    x, y, z, latitude: Math.atan2(z, Math.hypot(x, y)) * 180 / Math.PI, longitude: Math.atan2(y, x) * 180 / Math.PI,
+  };
+}
+
+function SatelliteMarker({ point }: { point: { x: number; y: number } }) {
+  return <g transform={`translate(${point.x} ${point.y}) rotate(-35)`} aria-hidden="true">
+    <circle r="12" fill="#d7ff79" fillOpacity=".16" stroke="#d7ff79" strokeWidth="1.5"/>
+    <path d="M 0 -12 L 6 7 L 0 4 L -6 7 Z" fill="#e6ff9c" stroke="#071522" strokeWidth="1.5"/>
+    <circle r="3" fill="#fff"/>
+  </g>;
+}
+
+function TelemetryRow({ label, value }: { label: string; value: string }) {
+  return <div><dt>{label}</dt><dd>{value}</dd></div>;
+}
 
 function TrajectoryLineChart({ title, subtitle, unit, values, color }: { title: string; subtitle: string; unit: string; values: { time: number; value: number }[]; color: string }) {
   const width = 760, height = 260, left = 74, right = 24, top = 24, bottom = 43;
