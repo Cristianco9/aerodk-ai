@@ -179,9 +179,9 @@ class ClassroomDemoCommandTests(TestCase):
         with patch("apps.training.tasks.run_training_job.apply_async") as dispatch:
             with self.captureOnCommitCallbacks(execute=True):
                 call_command("start_classroom_demo", username=self.owner.username, stdout=StringIO())
-            dataset = Dataset.objects.get(owner=self.owner, name="AeroDK Classroom Demo")
+            dataset = Dataset.objects.get(owner=self.owner, name="AeroDK Classroom Demo v2")
             job = TrainingJob.objects.get(owner=self.owner, name="AeroDK Classroom Demo")
-            self.assertEqual(dataset.row_count, 360)
+            self.assertEqual(dataset.row_count, 4320)
             self.assertEqual(dataset.horizon_hours, 24)
             self.assertEqual(dataset.source, "Synthetic classroom demo")
             self.assertTrue(dataset.uploaded_file.name.endswith("/dataset.csv"))

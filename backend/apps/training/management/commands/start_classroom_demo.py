@@ -17,10 +17,10 @@ from apps.training.services import TrainingQueueError, create_training_job
 from apps.users.models import User
 
 
-DATASET_NAME = "AeroDK Classroom Demo"
+DATASET_NAME = "AeroDK Classroom Demo v2"
 MODEL_NAME = "AeroDK Classroom Demo"
-SATELLITE_IDS = (99001, 99002, 99003, 99004, 99005, 99006)
-ROWS_PER_SATELLITE = 60
+SATELLITE_IDS = tuple(range(99001, 99025))
+ROWS_PER_SATELLITE = 180
 
 
 def make_demo_csv() -> bytes:
@@ -33,22 +33,38 @@ def make_demo_csv() -> bytes:
         for day in range(ROWS_PER_SATELLITE):
             observed = start + timedelta(days=day)
             target = observed + timedelta(hours=24)
-            phase = day / 9 + satellite_index
+            phase = day / 9 + satellite_index * 0.83
+            weather_phase = day / 9
+            altitude = 385 + satellite_index * 8.8 + 9 * math.sin(phase / 4) + day * 0.018
+            f107 = 100 + 70 * (0.5 + 0.5 * math.sin(weather_phase / 7))
+            ap_index = 4 + 25 * abs(math.sin(weather_phase / 5))
+            bstar = 0.000004 + satellite_index * 0.0000011 + 0.000002 * (1 + math.sin(phase / 5))
+            historical_motion_delta = -0.00008 + 0.00011 * math.sin(phase * 0.7) + satellite_index * 0.000001
+            target_delta_a = (
+                -0.018
+                - (altitude - 500) * 0.00004
+                - (f107 - 140) * 0.00025
+                - (ap_index - 10) * 0.0008
+                - (bstar * 1000) * 0.003
+                + historical_motion_delta * 80
+                - (f107 - 140) * (ap_index - 10) * 0.0000015
+                + 0.008 * math.sin(phase * 0.43 + satellite_index * 0.2)
+            )
             values = {
                 "norad_catalog_id": norad_id,
                 "observation_epoch": observed.isoformat().replace("+00:00", "Z"),
                 "target_epoch": target.isoformat().replace("+00:00", "Z"),
-                "altitude_km": round(410 + satellite_index * 8 + day * 0.025, 5),
-                "eccentricity": round(0.0002 + satellite_index * 0.00003 + day * 0.0000002, 8),
-                "inclination_deg": round(40 + satellite_index * 2.5, 5),
-                "raan_deg": round((satellite_index * 37 + day * 0.2) % 360, 5),
-                "mean_motion_rev_per_day": round(15.2 - satellite_index * 0.04 - day * 0.00003, 8),
-                "bstar": round(0.00001 + satellite_index * 0.000001, 8),
-                "f107_sfu": round(125 + 20 * math.sin(phase / 7), 3),
-                "ap_index": round(8 + 3 * abs(math.sin(phase / 5)), 1),
-                "historical_mean_motion_delta_rev_per_day": round(-0.00003 + 0.000005 * math.sin(phase), 8),
+                "altitude_km": round(altitude, 5),
+                "eccentricity": round(0.00012 + satellite_index * 0.000012 + 0.000025 * (1 + math.sin(phase / 6)), 8),
+                "inclination_deg": round(33 + satellite_index * 2.15 + 0.15 * math.sin(phase / 8), 5),
+                "raan_deg": round((satellite_index * 53 + day * 0.31) % 360, 5),
+                "mean_motion_rev_per_day": round(16.35 - satellite_index * 0.075 - day * 0.00004 + 0.015 * math.sin(phase / 3), 8),
+                "bstar": round(bstar, 8),
+                "f107_sfu": round(f107, 3),
+                "ap_index": round(ap_index, 1),
+                "historical_mean_motion_delta_rev_per_day": round(historical_motion_delta, 8),
                 "hours_since_previous_tle": 24,
-                "delta_a_km": round(-0.045 + satellite_index * 0.006 + 0.012 * math.sin(phase / 3), 6),
+                "delta_a_km": round(target_delta_a, 6),
             }
             writer.writerow([values[column] for column in REQUIRED_COLUMNS])
     return output.getvalue().encode("utf-8")
@@ -106,7 +122,7 @@ class Command(BaseCommand):
                 configuration={
                     "seed": 42,
                     "epochs": 120,
-                    "batch_size": 32,
+                    "batch_size": 64,
                     "patience": 20,
                     "learning_rate": 0.001,
                     "activate_on_success": True,
@@ -129,7 +145,7 @@ class Command(BaseCommand):
         dataset = Dataset(
             owner=owner,
             name=DATASET_NAME,
-            description="Synthetic sample created automatically for a classroom software demonstration; not observational orbital data.",
+            description="Expanded deterministic synthetic classroom dataset: 24 simulated satellite profiles over 180 daily observations each. Not observational orbital data.",
             original_filename="aerodk-classroom-demo.csv",
             file_size_bytes=len(content),
             sha256=metadata["sha256"],
