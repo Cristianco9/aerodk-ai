@@ -94,6 +94,9 @@ jobs:
           pip-audit -r backend/requirements/development.txt
           pip-audit -r backend/requirements/production.txt
 
+      - name: Scan Python source for security issues
+        run: bandit -r backend/apps backend/config -ll
+
       - name: Set up Node.js
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:

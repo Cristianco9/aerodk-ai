@@ -3,3 +3,4 @@
 pytest
 pytest-django
 coverage
+bandit>=1.8,<2
