@@ -40,6 +40,9 @@ class AblationExperimentTests(unittest.TestCase):
                 result.feature_sets["full"].test_satellite_ids,
             )
             self.assertEqual(result.horizon_hours, 24)
+            self.assertEqual(result.config.split_strategy, "satellite_group")
+            self.assertEqual(result.split_row_counts, {"train": 20, "validation": 8, "test": 8})
+            self.assertEqual(result.purged_row_count, 0)
             self.assertEqual(result.dataset_version, "fixture-v1")
             self.assertTrue((Path(directory) / "models" / "full.npz").is_file())
             self.assertTrue((Path(directory) / "models" / "orbital_only.npz").is_file())
@@ -57,7 +60,23 @@ class AblationExperimentTests(unittest.TestCase):
             saved = json.loads(path.read_text())
         self.assertEqual(saved["dataset_fingerprint"], result.dataset_fingerprint)
         self.assertEqual(saved["horizon_hours"], 24)
+        self.assertEqual(saved["split_row_counts"], {"train": 20, "validation": 8, "test": 8})
         self.assertEqual(set(saved["feature_sets"]), {"orbital_only", "full"})
+
+    def test_chronological_ablation_records_forward_time_partitions_and_purge(self):
+        result = AblationExperiment(
+            AblationConfig(seed=7, split_strategy="chronological", hidden_sizes=(4,), epochs=3, patience=2),
+        ).run(make_table())
+
+        self.assertEqual(result.config.split_strategy, "chronological")
+        self.assertEqual(result.purged_row_count, 2)
+        self.assertEqual(sum(result.split_row_counts.values()) + result.purged_row_count, 36)
+        full = result.feature_sets["full"]
+        self.assertTrue(set(full.test_satellite_ids).issubset(set(np.unique(make_table().satellite_ids))))
+
+    def test_unknown_split_strategy_is_rejected(self):
+        with self.assertRaisesRegex(ValueError, "split_strategy"):
+            AblationExperiment(AblationConfig(split_strategy="random"))
 
     def test_empty_dataset_version_is_rejected(self):
         with self.assertRaises(ValueError):

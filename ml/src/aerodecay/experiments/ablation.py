@@ -11,7 +11,11 @@ from typing import Any
 import numpy as np
 
 from aerodecay.data.dataset import SupervisedTable
-from aerodecay.data.preprocessing import PreparedDataset, prepare_dataset
+from aerodecay.data.preprocessing import (
+    PreparedDataset,
+    prepare_chronological_dataset,
+    prepare_dataset,
+)
 from aerodecay.evaluation import LinearRegressionBaseline, evaluate_regression, persistence_predictions
 from aerodecay.neural_network import MLPRegressor, MLPTrainer
 from aerodecay.neural_network.training import TrainingResult
@@ -26,6 +30,7 @@ class AblationConfig:
     epochs: int = 200
     patience: int = 20
     min_delta: float = 0.0
+    split_strategy: str = "satellite_group"
 
 
 @dataclass(frozen=True)
@@ -47,6 +52,8 @@ class AblationResult:
     dataset_version: str | None
     horizon_hours: int
     config: AblationConfig
+    split_row_counts: dict[str, int]
+    purged_row_count: int
     split_satellite_ids: dict[str, tuple[int, ...]]
     feature_sets: dict[str, FeatureSetResult]
 
@@ -109,6 +116,8 @@ class AblationExperiment:
         artifact_directory: str | Path | None = None,
     ) -> None:
         self.config = config or AblationConfig()
+        if self.config.split_strategy not in {"satellite_group", "chronological"}:
+            raise ValueError("split_strategy must be 'satellite_group' or 'chronological'.")
         if dataset_version is not None and not dataset_version.strip():
             raise ValueError("dataset_version must be non-empty when provided.")
         self.dataset_version = dataset_version
@@ -161,10 +170,17 @@ class AblationExperiment:
         )
 
     def run(self, table: SupervisedTable) -> AblationResult:
-        prepared = {
-            feature_set: prepare_dataset(table, seed=self.config.seed, feature_set=feature_set)
-            for feature_set in ("orbital_only", "full")
-        }
+        prepare = (
+            (lambda feature_set: prepare_dataset(table, seed=self.config.seed, feature_set=feature_set))
+            if self.config.split_strategy == "satellite_group"
+            else (lambda feature_set: prepare_chronological_dataset(table, feature_set=feature_set))
+        )
+        prepared = {feature_set: prepare(feature_set) for feature_set in ("orbital_only", "full")}
+        if any(
+            not np.array_equal(prepared["orbital_only"].row_indices[name], prepared["full"].row_indices[name])
+            for name in ("train", "validation", "test")
+        ):
+            raise RuntimeError("Ablation feature sets unexpectedly produced different row partitions.")
         partitions = {
             feature_set: {name: tuple(int(value) for value in np.unique(data.satellite_ids[name]))
                           for name in ("train", "validation", "test")}
@@ -181,6 +197,11 @@ class AblationExperiment:
             dataset_version=self.dataset_version,
             horizon_hours=table.horizon_hours,
             config=self.config,
+            split_row_counts={
+                name: int(len(prepared["full"].row_indices[name]))
+                for name in ("train", "validation", "test")
+            },
+            purged_row_count=int(len(prepared["full"].purged_indices)),
             split_satellite_ids=partitions["full"],
             feature_sets=results,
         )

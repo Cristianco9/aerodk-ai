@@ -76,7 +76,41 @@ small one-year cohort and its three-satellite test split do not establish
 generalization to other years or satellites. Do not use these weights for
 operational predictions.
 
-Before claiming predictive value, add maneuver/discontinuity review, run a
-chronological holdout on this cohort, test additional years and satellites, and
-compare feature sets using validation-selected configurations. Keep test data
-out of model selection.
+## Time-forward evaluation
+
+A second, separately recorded experiment used the same dataset fingerprint and
+training configuration, with `split_strategy="chronological"`. It tests later
+observations on satellites that may also appear in earlier partitions. The
+split retained 2,495 training, 477 validation, and 553 test rows; 160 rows were
+purged because their target horizon crossed a split boundary. The test metrics
+below use the same 553 rows for every model.
+
+| Feature set | Model | Test MAE (km) | Test RMSE (km) | Test R² |
+| --- | --- | ---: | ---: | ---: |
+| Orbital only | MLP | 0.0621 | 0.0957 | -4.1948 |
+| Orbital only | Linear regression | 0.0209 | 0.0447 | -0.1306 |
+| Orbital only | Persistence | 0.0196 | 0.0440 | -0.0951 |
+| Orbital + weather | MLP | 0.0555 | 0.0787 | -2.5141 |
+| Orbital + weather | Linear regression | 0.0236 | 0.0462 | -0.2106 |
+| Orbital + weather | Persistence | 0.0196 | 0.0440 | -0.0951 |
+
+Both MLPs again selected the final epoch (200), which suggests their validation
+loss did not reach a stable early minimum under this configuration. Persistence
+was best by MAE and RMSE. These chronological results strengthen the finding
+that the current feature set and training setup do not provide useful lift;
+space-weather inputs did not improve the simple baselines. No model was
+registered or activated.
+
+The ignored local experiment record is
+`data/processed/experiment-2024-chronological-24h.json`, SHA-256
+`76e4eaed8cf633fb1767587e9dfcb21d5a35b9c6f5c7be2de17ef6fa49d471f9`.
+Its dataset fingerprint is the same
+`07f7c437053b726cd8cfd1d05096e0b598186e2e92256d84212dca69f15b11b6` listed
+above. The runner is `ml/scripts/run_ablation.py`; use
+`--split-strategy chronological` to reproduce this evaluation from the same
+supervised CSV and source revision.
+
+This is still one historical year, and target labels use bounded interpolation
+between TLEs. Inspect discontinuities and potential maneuvers, add additional
+years, and tune only against training/validation data before another held-out
+evaluation. Do not select this cohort's test metrics to tune a replacement model.
