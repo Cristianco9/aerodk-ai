@@ -1,6 +1,6 @@
 # Predictions API
 
-The machine-readable OpenAPI contract is in [`postman/specs/predictions.openapi.yaml`](../../postman/specs/predictions.openapi.yaml).
+The machine-readable contract for all versioned endpoints is in [`postman/specs/aerodk-ai.openapi.yaml`](../../postman/specs/aerodk-ai.openapi.yaml).
 
 All prediction endpoints require JWT authentication. Records and models are scoped to the authenticated user; attempts to use another user's model receive the same validation response as an unknown model.
 

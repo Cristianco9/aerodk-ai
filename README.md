@@ -2,6 +2,8 @@
 
 AeroDK AI is a modular aerospace analytics platform. The repository separates the Django API (`backend/`), the web client (`frontend/`), and scientific computing (`ml/`).
 
+The complete versioned API contract is maintained in [OpenAPI 3.1](postman/specs/aerodk-ai.openapi.yaml).
+
 ## Development foundation
 
 The Compose stack runs Django 5.2 on Python 3.13, PostgreSQL 17, Redis, a Celery worker, and the Next.js web client. PostgreSQL data persists in the `postgres_data` volume. The backend waits for PostgreSQL health, applies Django migrations, and exposes `/health/`, which returns HTTP 200 only when the database can answer a query.

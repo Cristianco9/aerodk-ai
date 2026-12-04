@@ -1,0 +1,892 @@
+openapi: 3.1.0
+info:
+  title: AeroDK AI API
+  version: 1.0.0
+  description: >-
+    Versioned REST API for the AeroDK aerospace analytics platform. TLE-derived
+    elements and model outputs are estimates and are not operational orbit
+    propagation or guaranteed measurements. API errors use the documented
+    `error` envelope. JWT access tokens are sent with `Authorization: Bearer`.
+servers:
+  - url: /api/v1
+security:
+  - bearerAuth: []
+tags:
+  - name: Authentication
+  - name: Satellites
+  - name: Orbital data
+  - name: Space weather
+  - name: Datasets
+  - name: Models
+  - name: Predictions
+  - name: Training jobs
+paths:
+  /:
+    get:
+      tags: [Authentication]
+      operationId: getApiVersion
+      summary: Get API identity
+      security: []
+      responses:
+        '200':
+          description: API version information.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  name: {type: string, example: AeroDK AI API}
+                  version: {type: string, example: v1}
+                required: [name, version]
+  /auth/register/:
+    post:
+      tags: [Authentication]
+      operationId: registerAccount
+      summary: Register a user account
+      description: Open registration. Passwords must satisfy the server's configured Django password validators.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/RegistrationRequest'}
+      responses:
+        '201':
+          description: Account created. Password values are never returned.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/User'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+  /auth/token/:
+    post:
+      tags: [Authentication]
+      operationId: obtainTokens
+      summary: Exchange username and password for JWTs
+      description: Access tokens last 10 minutes; refresh tokens last one day and rotate on use.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [username, password]
+              properties:
+                username: {type: string}
+                password: {type: string, format: password, writeOnly: true}
+      responses:
+        '200':
+          description: Token pair.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TokenPair'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+  /auth/token/refresh/:
+    post:
+      tags: [Authentication]
+      operationId: refreshAccessToken
+      summary: Rotate the refresh token and issue a new access token
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [refresh]
+              properties:
+                refresh: {type: string}
+      responses:
+        '200':
+          description: Rotated token response; the previous refresh token is blacklisted.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [access, refresh]
+                properties:
+                  access: {type: string}
+                  refresh: {type: string}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+  /auth/logout/:
+    post:
+      tags: [Authentication]
+      operationId: logoutAccount
+      summary: Revoke the caller's refresh token
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [refresh]
+              properties:
+                refresh: {type: string}
+      responses:
+        '204': {description: Refresh token revoked.}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {description: Refresh token belongs to another account.}
+        '429': {$ref: '#/components/responses/RateLimited'}
+  /auth/profile/:
+    get:
+      tags: [Authentication]
+      operationId: getProfile
+      summary: Read the caller's profile
+      responses:
+        '200':
+          description: Current authenticated user's public profile.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/User'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    patch:
+      tags: [Authentication]
+      operationId: updateProfile
+      summary: Update editable profile fields
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              minProperties: 1
+              additionalProperties: false
+              properties:
+                email: {type: string, format: email}
+                first_name: {type: string, maxLength: 150}
+                last_name: {type: string, maxLength: 150}
+      responses:
+        '200':
+          description: Updated profile.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/User'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /satellites/:
+    get:
+      tags: [Satellites]
+      operationId: listSatellites
+      summary: Search the satellite catalog
+      parameters:
+        - {name: norad_catalog_id, in: query, schema: {type: integer, minimum: 1}}
+        - {name: object_type, in: query, schema: {type: string, enum: [PAYLOAD, ROCKET_BODY, DEBRIS, UNKNOWN]}}
+        - {name: is_active, in: query, schema: {type: boolean}}
+        - {name: search, in: query, schema: {type: string}, description: Case-insensitive name or international-designator search.}
+        - {name: ordering, in: query, schema: {type: string, enum: [name, -name, norad_catalog_id, -norad_catalog_id, launch_date, -launch_date]}}
+        - {$ref: '#/components/parameters/Page'}
+        - {$ref: '#/components/parameters/PageSize100'}
+      responses:
+        '200':
+          description: Paginated catalog records.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SatellitePage'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    post:
+      tags: [Satellites]
+      operationId: createSatellite
+      summary: Add a catalog record (staff only)
+      description: Catalog writes require an authenticated staff account. Deletion is disabled.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/SatelliteWrite'}
+      responses:
+        '201':
+          description: Created catalog record.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Satellite'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {description: Staff permission required.}
+  /satellites/{id}/:
+    parameters:
+      - {$ref: '#/components/parameters/DatabaseId'}
+    get:
+      tags: [Satellites]
+      operationId: retrieveSatellite
+      summary: Retrieve a satellite catalog record
+      responses:
+        '200':
+          description: Satellite record.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Satellite'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    put:
+      tags: [Satellites]
+      operationId: replaceSatellite
+      summary: Replace a satellite record (staff only)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/SatelliteWrite'}
+      responses:
+        '200':
+          description: Updated satellite record.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Satellite'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {description: Staff permission required.}
+        '404': {$ref: '#/components/responses/NotFound'}
+    patch:
+      tags: [Satellites]
+      operationId: updateSatellite
+      summary: Partially update a satellite record (staff only)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/SatelliteWrite'}
+      responses:
+        '200':
+          description: Updated satellite record.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Satellite'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {description: Staff permission required.}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /orbital-data/:
+    get:
+      tags: [Orbital data]
+      operationId: listOrbitalObservations
+      summary: List stored TLE observations
+      parameters:
+        - {name: satellite, in: query, description: Satellite database ID., schema: {type: integer, minimum: 1}}
+        - {name: epoch_after, in: query, schema: {type: string, format: date-time}}
+        - {name: epoch_before, in: query, schema: {type: string, format: date-time}}
+        - {$ref: '#/components/parameters/Page'}
+        - {$ref: '#/components/parameters/PageSize100'}
+      responses:
+        '200':
+          description: Paginated observations, newest epoch first.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TLEObservationPage'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    post:
+      tags: [Orbital data]
+      operationId: createOrbitalObservation
+      summary: Validate and store one TLE pair (staff only)
+      description: TLE lines, checksum, NORAD ID, epoch, and parsed elements are validated. Records are immutable through this API.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/TLEWrite'}
+      responses:
+        '201':
+          description: Stored TLE and derived mean elements.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TLEObservation'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {description: Staff permission required.}
+  /orbital-data/{id}/:
+    parameters:
+      - {$ref: '#/components/parameters/DatabaseId'}
+    get:
+      tags: [Orbital data]
+      operationId: retrieveOrbitalObservation
+      summary: Retrieve a stored TLE observation
+      responses:
+        '200':
+          description: Observation with raw lines and derived fields.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TLEObservation'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /space-weather/:
+    get:
+      tags: [Space weather]
+      operationId: listDailySpaceWeather
+      summary: List daily F10.7 and Ap records
+      parameters:
+        - {name: date_after, in: query, schema: {type: string, format: date}}
+        - {name: date_before, in: query, schema: {type: string, format: date}}
+        - {$ref: '#/components/parameters/Page'}
+        - {$ref: '#/components/parameters/PageSize100'}
+      responses:
+        '200':
+          description: Paginated daily records, newest first.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WeatherPage'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    post:
+      tags: [Space weather]
+      operationId: createDailySpaceWeather
+      summary: Add a source-specific daily record (staff only)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/WeatherWrite'}
+      responses:
+        '201':
+          description: Stored source record.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DailyWeather'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {description: Staff permission required.}
+  /space-weather/{id}/:
+    parameters:
+      - {$ref: '#/components/parameters/DatabaseId'}
+    get:
+      tags: [Space weather]
+      operationId: retrieveDailySpaceWeather
+      summary: Retrieve one daily record
+      responses:
+        '200':
+          description: Source-specific daily record.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DailyWeather'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /datasets/:
+    get:
+      tags: [Datasets]
+      operationId: listDatasets
+      summary: List the caller's private datasets
+      parameters:
+        - {$ref: '#/components/parameters/Page'}
+        - {$ref: '#/components/parameters/PageSize100'}
+      responses:
+        '200':
+          description: Paginated owner-scoped dataset metadata; file paths are never returned.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DatasetPage'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    post:
+      tags: [Datasets]
+      operationId: uploadDataset
+      summary: Validate and upload a private supervised CSV
+      description: >-
+        Maximum 5 MiB and 50,000 rows. CSV must match the documented 14-column
+        contract and use one 24-, 72-, or 168-hour horizon. Upload is private to
+        the owner. Rate limited to 10 uploads per hour per authenticated account.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema: {$ref: '#/components/schemas/DatasetUpload'}
+      responses:
+        '201':
+          description: Validated dataset metadata.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Dataset'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+  /datasets/{id}/:
+    parameters:
+      - {$ref: '#/components/parameters/DatabaseId'}
+    get:
+      tags: [Datasets]
+      operationId: retrieveDataset
+      summary: Retrieve owned dataset metadata
+      responses:
+        '200':
+          description: Dataset metadata without storage path or public file URL.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Dataset'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /models/:
+    get:
+      tags: [Models]
+      operationId: listModelVersions
+      summary: List visible registered model versions
+      description: Standard users see their own versions; staff users can inspect all versions.
+      parameters:
+        - {$ref: '#/components/parameters/Page'}
+        - {$ref: '#/components/parameters/PageSize100'}
+      responses:
+        '200':
+          description: Visible registry records as an unpaginated array.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ModelVersionList'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /models/{id}/:
+    parameters:
+      - {$ref: '#/components/parameters/DatabaseId'}
+    get:
+      tags: [Models]
+      operationId: retrieveModelVersion
+      summary: Retrieve a visible model version
+      responses:
+        '200':
+          description: Model metadata; artifact file contents are never returned.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ModelVersion'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /models/{id}/metrics/:
+    parameters:
+      - {$ref: '#/components/parameters/DatabaseId'}
+    get:
+      tags: [Models]
+      operationId: retrieveModelMetrics
+      summary: Read model split metrics
+      responses:
+        '200':
+          description: Metrics recorded for each data split.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [training, validation, test]
+                properties:
+                  training: {type: object, additionalProperties: true}
+                  validation: {type: object, additionalProperties: true}
+                  test: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /predictions/:
+    get:
+      tags: [Predictions]
+      operationId: listPredictions
+      summary: List the caller's prediction history
+      responses:
+        '200':
+          description: Owner-scoped records, newest first.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: '#/components/schemas/PredictionRecord'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    post:
+      tags: [Predictions]
+      operationId: createPrediction
+      summary: Estimate semi-major-axis change with an active owned model
+      description: >-
+        Feature names must exactly match the model preprocessing schema. Inputs
+        must be finite numbers. Orbital-only models omit F10.7 and Ap. Estimate
+        uncertainty is not calibrated; output is not an observed or guaranteed
+        orbit measurement. Rate limited to 60 requests per hour per account.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PredictionRequest'}
+            example:
+              model_version: 9fe9a1c7-c7fd-452d-999d-d23c5ba0dcac
+              features:
+                altitude_km: 400.0
+                eccentricity: 0.001
+                inclination_deg: 51.6
+                raan_deg: 20.0
+                mean_motion_rev_per_day: 15.2
+                bstar: 0.00001
+                f107_sfu: 120.0
+                ap_index: 12.3
+                historical_mean_motion_delta_rev_per_day: 0.0001
+                hours_since_previous_tle: 24
+      responses:
+        '201':
+          description: Estimate calculated and persisted.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PredictionRecord'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        '503':
+          description: Model artifact or preprocessing metadata failed verification/loading.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ApiError'}
+  /predictions/{public_id}/:
+    parameters:
+      - {$ref: '#/components/parameters/PublicId'}
+    get:
+      tags: [Predictions]
+      operationId: retrievePrediction
+      summary: Retrieve one owned prediction
+      responses:
+        '200':
+          description: Prediction history record.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PredictionRecord'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /training-jobs/:
+    get:
+      tags: [Training jobs]
+      operationId: listTrainingJobs
+      summary: List the caller's training jobs
+      responses:
+        '200':
+          description: Owner-scoped jobs, newest first.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: '#/components/schemas/TrainingJob'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    post:
+      tags: [Training jobs]
+      operationId: createTrainingJob
+      summary: Queue a bounded model training job
+      description: Dataset must be validated and owned by the caller. Quota is 5 submissions per hour; worker queue capacity may also reject submission.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/TrainingJobRequest'}
+      responses:
+        '202':
+          description: Job accepted for asynchronous processing.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TrainingJob'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+  /training-jobs/{public_id}/:
+    parameters:
+      - {$ref: '#/components/parameters/PublicId'}
+    get:
+      tags: [Training jobs]
+      operationId: retrieveTrainingJob
+      summary: Read one owned job's status
+      responses:
+        '200':
+          description: Current job lifecycle state.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TrainingJob'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /training-jobs/{public_id}/cancel/:
+    parameters:
+      - {$ref: '#/components/parameters/PublicId'}
+    post:
+      tags: [Training jobs]
+      operationId: cancelTrainingJob
+      summary: Request cancellation of a queued or running owned job
+      responses:
+        '200':
+          description: Updated job state.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TrainingJob'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409':
+          description: Job has progressed to a state that cannot be cancelled.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ApiError'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  parameters:
+    DatabaseId:
+      name: id
+      in: path
+      required: true
+      schema: {type: integer, minimum: 1}
+    PublicId:
+      name: public_id
+      in: path
+      required: true
+      schema: {type: string, format: uuid}
+    Page:
+      name: page
+      in: query
+      schema: {type: integer, minimum: 1, default: 1}
+    PageSize100:
+      name: page_size
+      in: query
+      description: Maximum page size is 100.
+      schema: {type: integer, minimum: 1, maximum: 100}
+  responses:
+    BadRequest:
+      description: Invalid request, query parameter, or application input.
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/ApiError'}
+    Unauthorized:
+      description: Missing or invalid bearer JWT.
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/ApiError'}
+    RateLimited:
+      description: Application request quota or queue capacity exceeded. Retry after the quota window or queue availability recovers.
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/ApiError'}
+    NotFound:
+      description: Resource does not exist or is outside the caller's visibility scope.
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/ApiError'}
+  schemas:
+    ApiError:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message, details]
+          properties:
+            code: {type: string}
+            message: {type: string}
+            details:
+              oneOf:
+                - {type: object, additionalProperties: true}
+                - {type: array, items: {}}
+                - {type: 'null'}
+    Page:
+      type: object
+      required: [count, next, previous, results]
+      properties:
+        count: {type: integer, minimum: 0}
+        next: {type: [string, 'null'], format: uri}
+        previous: {type: [string, 'null'], format: uri}
+        results: {type: array, items: {}}
+    User:
+      type: object
+      required: [id, username, email, first_name, last_name]
+      properties:
+        id: {type: integer}
+        username: {type: string}
+        email: {type: string, format: email}
+        first_name: {type: string}
+        last_name: {type: string}
+    RegistrationRequest:
+      type: object
+      required: [username, email, password, password_confirm]
+      properties:
+        username: {type: string, maxLength: 150}
+        email: {type: string, format: email}
+        first_name: {type: string, maxLength: 150}
+        last_name: {type: string, maxLength: 150}
+        password: {type: string, format: password, writeOnly: true}
+        password_confirm: {type: string, format: password, writeOnly: true}
+    TokenPair:
+      type: object
+      required: [access, refresh]
+      properties:
+        access: {type: string}
+        refresh: {type: string}
+    SatelliteWrite:
+      type: object
+      required: [norad_catalog_id, name]
+      properties:
+        norad_catalog_id: {type: integer, minimum: 1}
+        name: {type: string, maxLength: 128}
+        international_designator: {type: string, maxLength: 16}
+        object_type: {type: string, enum: [PAYLOAD, ROCKET_BODY, DEBRIS, UNKNOWN], default: UNKNOWN}
+        launch_date: {type: [string, 'null'], format: date}
+        is_active: {type: boolean, default: true}
+    Satellite:
+      allOf:
+        - {$ref: '#/components/schemas/SatelliteWrite'}
+        - type: object
+          required: [id, created_at, updated_at]
+          properties:
+            id: {type: integer}
+            created_at: {type: string, format: date-time}
+            updated_at: {type: string, format: date-time}
+    SatellitePage:
+      allOf:
+        - {$ref: '#/components/schemas/Page'}
+        - type: object
+          properties:
+            results: {type: array, items: {$ref: '#/components/schemas/Satellite'}}
+    TLEWrite:
+      type: object
+      required: [satellite, line1, line2]
+      properties:
+        satellite: {type: integer, minimum: 1, description: Satellite database ID; NORAD ID must match both TLE lines.}
+        line1: {type: string, minLength: 69, maxLength: 69}
+        line2: {type: string, minLength: 69, maxLength: 69}
+        source: {type: string, maxLength: 32, default: manual}
+        source_reference: {type: string, format: uri, maxLength: 500}
+    TLEObservation:
+      allOf:
+        - {$ref: '#/components/schemas/TLEWrite'}
+        - type: object
+          required: [id, norad_catalog_id, epoch, inclination_deg, raan_deg, eccentricity, argument_of_perigee_deg, mean_anomaly_deg, mean_motion_rev_per_day, bstar, semi_major_axis_km, approximate_altitude_km, created_at]
+          properties:
+            id: {type: integer}
+            norad_catalog_id: {type: integer}
+            epoch: {type: string, format: date-time}
+            inclination_deg: {type: number}
+            raan_deg: {type: number}
+            eccentricity: {type: number}
+            argument_of_perigee_deg: {type: number}
+            mean_anomaly_deg: {type: number}
+            mean_motion_rev_per_day: {type: number}
+            bstar: {type: number}
+            semi_major_axis_km: {type: number}
+            approximate_altitude_km: {type: number}
+            created_at: {type: string, format: date-time}
+    TLEObservationPage:
+      allOf:
+        - {$ref: '#/components/schemas/Page'}
+        - type: object
+          properties:
+            results: {type: array, items: {$ref: '#/components/schemas/TLEObservation'}}
+    WeatherWrite:
+      type: object
+      required: [observation_date, f107_sfu, ap_index]
+      properties:
+        observation_date: {type: string, format: date}
+        f107_sfu: {type: number, exclusiveMinimum: 0, maximum: 99999.99}
+        ap_index: {type: number, minimum: 0, maximum: 400, multipleOf: 0.1, description: Daily Ap average, one decimal place.}
+        source: {type: string, maxLength: 64, default: NOAA SWPC}
+        source_reference: {type: string, format: uri, maxLength: 500}
+    DailyWeather:
+      allOf:
+        - {$ref: '#/components/schemas/WeatherWrite'}
+        - type: object
+          required: [id, created_at]
+          properties:
+            id: {type: integer}
+            created_at: {type: string, format: date-time}
+    WeatherPage:
+      allOf:
+        - {$ref: '#/components/schemas/Page'}
+        - type: object
+          properties:
+            results: {type: array, items: {$ref: '#/components/schemas/DailyWeather'}}
+    DatasetUpload:
+      type: object
+      required: [name, csv_file]
+      properties:
+        name: {type: string, maxLength: 120}
+        description: {type: string}
+        csv_file: {type: string, format: binary}
+        source: {type: string, maxLength: 64}
+        source_reference: {type: string, format: uri, maxLength: 500}
+    Dataset:
+      type: object
+      required: [id, public_id, name, description, original_filename, file_size_bytes, sha256, row_count, horizon_hours, source, source_reference, status, created_at]
+      properties:
+        id: {type: integer}
+        public_id: {type: string, format: uuid}
+        name: {type: string}
+        description: {type: string}
+        original_filename: {type: string}
+        file_size_bytes: {type: integer}
+        sha256: {type: string, pattern: '^[a-f0-9]{64}$'}
+        row_count: {type: integer}
+        horizon_hours: {type: integer, enum: [24, 72, 168]}
+        source: {type: string}
+        source_reference: {type: string, format: uri}
+        status: {type: string, const: VALIDATED}
+        created_at: {type: string, format: date-time}
+    DatasetPage:
+      allOf:
+        - {$ref: '#/components/schemas/Page'}
+        - type: object
+          properties:
+            results: {type: array, items: {$ref: '#/components/schemas/Dataset'}}
+    ModelVersion:
+      type: object
+      required: [id, public_id, name, version, dataset, dataset_version, dataset_fingerprint, horizon_hours, feature_set, architecture, preprocessing, training_config, training_metrics, validation_metrics, test_metrics, artifact_sha256, is_active, created_at]
+      properties:
+        id: {type: integer}
+        public_id: {type: string, format: uuid}
+        name: {type: string}
+        version: {type: integer}
+        dataset: {type: [integer, 'null']}
+        dataset_version: {type: string}
+        dataset_fingerprint: {type: string}
+        horizon_hours: {type: integer, enum: [24, 72, 168]}
+        feature_set: {type: string, enum: [full, orbital_only]}
+        architecture: {type: object, additionalProperties: true}
+        preprocessing: {type: object, additionalProperties: true}
+        training_config: {type: object, additionalProperties: true}
+        training_metrics: {type: object, additionalProperties: true}
+        validation_metrics: {type: object, additionalProperties: true}
+        test_metrics: {type: object, additionalProperties: true}
+        artifact_sha256: {type: string}
+        is_active: {type: boolean}
+        created_at: {type: string, format: date-time}
+    ModelVersionList:
+      type: array
+      items: {$ref: '#/components/schemas/ModelVersion'}
+    PredictionRequest:
+      type: object
+      required: [model_version, features]
+      properties:
+        model_version: {type: string, format: uuid, description: Active model version owned by the caller.}
+        features:
+          type: object
+          minProperties: 1
+          additionalProperties: {type: number, description: Values must be finite and names must exactly match the model feature schema.}
+    PredictionRecord:
+      type: object
+      required: [public_id, model_version, estimate, units, horizon_hours, input_features, scientific_notice, created_at]
+      properties:
+        public_id: {type: string, format: uuid}
+        model_version: {type: string, format: uuid}
+        estimate: {type: number, description: Estimated semi-major-axis change over the horizon, in kilometers.}
+        units: {type: string, const: km}
+        horizon_hours: {type: integer, enum: [24, 72, 168]}
+        input_features: {type: object, additionalProperties: {type: number}}
+        scientific_notice: {type: string}
+        created_at: {type: string, format: date-time}
+    TrainingJobRequest:
+      type: object
+      required: [dataset]
+      properties:
+        name: {type: string, maxLength: 120, default: AeroDecay MLP}
+        dataset: {type: integer, minimum: 1, description: Validated dataset database ID owned by the caller.}
+        feature_set: {type: string, enum: [full, orbital_only], default: full}
+        seed: {type: integer, minimum: 0, maximum: 4294967295, default: 42}
+        epochs: {type: integer, minimum: 1, maximum: 500, default: 200}
+        batch_size: {type: integer, minimum: 1, maximum: 512, default: 32}
+        patience: {type: integer, minimum: 1, maximum: 50, default: 20}
+        learning_rate: {type: number, minimum: 0.00001, maximum: 0.1, default: 0.001}
+    TrainingJob:
+      type: object
+      required: [public_id, name, dataset_id, feature_set, configuration, status, model_version_id, error_message, created_at, started_at, finished_at]
+      properties:
+        public_id: {type: string, format: uuid}
+        name: {type: string}
+        dataset_id: {type: integer}
+        feature_set: {type: string, enum: [full, orbital_only]}
+        configuration: {type: object, additionalProperties: true}
+        status: {type: string, enum: [QUEUED, RUNNING, CANCEL_REQUESTED, CANCELLED, SUCCEEDED, FAILED]}
+        model_version_id: {type: [integer, 'null']}
+        error_message: {type: string}
+        created_at: {type: string, format: date-time}
+        started_at: {type: [string, 'null'], format: date-time}
+        finished_at: {type: [string, 'null'], format: date-time}
