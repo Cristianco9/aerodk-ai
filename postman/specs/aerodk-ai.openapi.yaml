@@ -421,7 +421,7 @@ paths:
       tags: [Models]
       operationId: listModelVersions
       summary: List visible registered model versions
-      description: Standard users see their own versions; staff users can inspect all versions.
+      description: Standard users see their own versions; staff users can inspect all versions. Includes the training dataset summary for each version.
       parameters:
         - {$ref: '#/components/parameters/Page'}
         - {$ref: '#/components/parameters/PageSize100'}
@@ -485,12 +485,14 @@ paths:
     post:
       tags: [Predictions]
       operationId: createPrediction
-      summary: Estimate semi-major-axis change with an active owned model
+      summary: Estimate semi-major-axis change with a selected owned model version
       description: >-
-        Feature names must exactly match the model preprocessing schema. Inputs
-        must be finite numbers. Orbital-only models omit F10.7 and Ap. Estimate
-        uncertainty is not calibrated; output is not an observed or guaranteed
-        orbit measurement. Rate limited to 60 requests per hour per account.
+        The caller may select any registered trained model version they own,
+        including an inactive historical version. Feature names must exactly
+        match that model's preprocessing schema. Inputs must be finite numbers.
+        Orbital-only models omit F10.7 and Ap. Estimate uncertainty is not
+        calibrated; output is not an observed or guaranteed orbit measurement.
+        Rate limited to 60 requests per hour per account.
       requestBody:
         required: true
         content:
@@ -820,7 +822,7 @@ components:
             results: {type: array, items: {$ref: '#/components/schemas/Dataset'}}
     ModelVersion:
       type: object
-      required: [id, public_id, name, version, dataset, dataset_version, dataset_fingerprint, horizon_hours, feature_set, architecture, preprocessing, training_config, training_metrics, validation_metrics, test_metrics, artifact_sha256, is_active, created_at]
+      required: [id, public_id, name, version, dataset, dataset_version, dataset_fingerprint, horizon_hours, feature_set, architecture, preprocessing, dataset_summary, is_owned_by_caller, training_config, training_metrics, validation_metrics, test_metrics, artifact_sha256, is_active, created_at]
       properties:
         id: {type: integer}
         public_id: {type: string, format: uuid}
@@ -833,6 +835,8 @@ components:
         feature_set: {type: string, enum: [full, orbital_only]}
         architecture: {type: object, additionalProperties: true}
         preprocessing: {type: object, additionalProperties: true}
+        dataset_summary: {$ref: '#/components/schemas/ModelDatasetSummary'}
+        is_owned_by_caller: {type: boolean, description: Whether the authenticated caller owns this model and may run a prediction with it.}
         training_config: {type: object, additionalProperties: true}
         training_metrics: {type: object, additionalProperties: true}
         validation_metrics: {type: object, additionalProperties: true}
@@ -843,11 +847,21 @@ components:
     ModelVersionList:
       type: array
       items: {$ref: '#/components/schemas/ModelVersion'}
+    ModelDatasetSummary:
+      type: [object, 'null']
+      required: [id, name, row_count, horizon_hours, source, created_at]
+      properties:
+        id: {type: integer}
+        name: {type: string}
+        row_count: {type: integer}
+        horizon_hours: {type: integer, enum: [24, 72, 168]}
+        source: {type: string}
+        created_at: {type: string, format: date-time}
     PredictionRequest:
       type: object
       required: [model_version, features]
       properties:
-        model_version: {type: string, format: uuid, description: Active model version owned by the caller.}
+        model_version: {type: string, format: uuid, description: Registered trained model version owned by the caller; may be inactive.}
         features:
           type: object
           minProperties: 1

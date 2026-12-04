@@ -7,12 +7,32 @@ from .models import ModelVersion, PredictionRecord
 
 
 class ModelVersionSerializer(serializers.ModelSerializer):
+    dataset_summary = serializers.SerializerMethodField()
+    is_owned_by_caller = serializers.SerializerMethodField()
+
+    def get_dataset_summary(self, instance):
+        dataset = instance.dataset
+        if dataset is None:
+            return None
+        return {
+            "id": dataset.pk,
+            "name": dataset.name,
+            "row_count": dataset.row_count,
+            "horizon_hours": dataset.horizon_hours,
+            "source": dataset.source,
+            "created_at": dataset.created_at,
+        }
+
+    def get_is_owned_by_caller(self, instance):
+        request = self.context.get("request")
+        return bool(request and request.user.is_authenticated and instance.owner_id == request.user.pk)
+
     class Meta:
         model = ModelVersion
         fields = (
             "id", "public_id", "name", "version", "dataset", "dataset_version",
             "dataset_fingerprint", "horizon_hours", "feature_set", "architecture", "preprocessing",
-            "training_config", "training_metrics", "validation_metrics", "test_metrics",
+            "dataset_summary", "is_owned_by_caller", "training_config", "training_metrics", "validation_metrics", "test_metrics",
             "artifact_sha256", "is_active", "created_at",
         )
         read_only_fields = fields
@@ -26,10 +46,10 @@ class PredictionRequestSerializer(serializers.Serializer):
         request = self.context["request"]
         try:
             model = ModelVersion.objects.get(
-                public_id=attributes["model_version"], owner=request.user, is_active=True
+                public_id=attributes["model_version"], owner=request.user
             )
         except ModelVersion.DoesNotExist as exc:
-            raise serializers.ValidationError({"model_version": "An active model version was not found."}) from exc
+            raise serializers.ValidationError({"model_version": "A trained model version owned by the caller was not found."}) from exc
         expected_names = FEATURE_COLUMNS if model.feature_set == ModelVersion.FeatureSet.FULL else ORBITAL_FEATURE_COLUMNS
         names = model.preprocessing.get("feature_names") if isinstance(model.preprocessing, dict) else None
         if names != list(expected_names):

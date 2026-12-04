@@ -93,7 +93,7 @@ class PredictionApiTests(TestCase):
         self.assertEqual(response.status_code, 201)
         self.assertEqual(response.data["estimate"], 1.0)
 
-    def test_inactive_or_foreign_model_and_incorrect_feature_keys_are_rejected(self):
+    def test_predictions_select_owned_versions_including_inactive_versions(self):
         own_model = self.make_model(self.owner)
         other_model = self.make_model(self.other, name="other-model")
         request = {"model_version": str(own_model.public_id), "features": self.feature_values()}
@@ -110,8 +110,8 @@ class PredictionApiTests(TestCase):
         own_model.is_active = False
         own_model.save(update_fields=("is_active",))
         inactive = self.client.post("/api/v1/predictions/", request, format="json")
-        self.assertEqual(inactive.status_code, 400)
-        self.assertEqual(PredictionRecord.objects.count(), 0)
+        self.assertEqual(inactive.status_code, 201)
+        self.assertEqual(PredictionRecord.objects.get().model_version_id, own_model.pk)
 
     def test_artifact_checksum_failure_does_not_create_prediction(self):
         model = self.make_model(self.owner)
