@@ -86,7 +86,11 @@ class Command(BaseCommand):
         existing_model = ModelVersion.objects.filter(owner=owner, name=MODEL_NAME, dataset=dataset).order_by("-version").first()
         if existing_model:
             existing_job = TrainingJob.objects.filter(model_version=existing_model).first()
-            if existing_job and existing_job.epoch_history:
+            has_full_trace = existing_job and existing_job.epoch_history and all(
+                {"duration_seconds", "gradient_norm", "batch_count"}.issubset(point)
+                for point in existing_job.epoch_history
+            )
+            if has_full_trace:
                 if not existing_model.is_active:
                     activate_model_version(existing_model)
                 self.stdout.write(self.style.SUCCESS("The classroom model is trained and its graphs are ready."))

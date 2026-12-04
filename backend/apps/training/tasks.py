@@ -71,6 +71,9 @@ def run_training_job(self, job_id: int) -> dict:
                     "epoch": metrics.epoch,
                     "train_loss": float(metrics.train_loss),
                     "validation_loss": float(metrics.validation_loss),
+                    "duration_seconds": float(metrics.duration_seconds),
+                    "gradient_norm": float(metrics.gradient_norm),
+                    "batch_count": metrics.batch_count,
                 })
                 TrainingJob.objects.filter(pk=job.pk, status__in=(
                     TrainingJob.Status.RUNNING,

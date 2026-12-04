@@ -1,8 +1,9 @@
 """Mini-batch training with validation-based selection and early stopping."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from collections.abc import Callable
+from time import perf_counter
 
 import numpy as np
 
@@ -16,6 +17,9 @@ class EpochMetrics:
     epoch: int
     train_loss: float
     validation_loss: float
+    duration_seconds: float = field(default=0.0, compare=False)
+    gradient_norm: float = 0.0
+    batch_count: int = 0
 
 
 @dataclass(frozen=True)
@@ -78,18 +82,30 @@ class MLPTrainer:
         cancelled = False
 
         for epoch in range(1, self.epochs + 1):
+            epoch_started = perf_counter()
             indices = rng.permutation(train_x.shape[0])
             weighted_loss = 0.0
+            gradient_norm_sum = 0.0
+            batch_count = 0
             for start in range(0, len(indices), self.batch_size):
                 batch_indices = indices[start : start + self.batch_size]
                 batch_loss, gradients = model.loss_and_gradients(train_x[batch_indices], train_y[batch_indices])
                 for name, gradient in gradients.items():
                     model.parameters[name] -= self.learning_rate * gradient
+                gradient_norm_sum += float(np.sqrt(sum(np.sum(np.square(gradient)) for gradient in gradients.values())))
+                batch_count += 1
                 weighted_loss += batch_loss * len(batch_indices)
 
             train_loss = weighted_loss / train_x.shape[0]
             validation_loss = mean_squared_error(model.predict(validation_x), validation_y)
-            metrics = EpochMetrics(epoch, train_loss, validation_loss)
+            metrics = EpochMetrics(
+                epoch=epoch,
+                train_loss=train_loss,
+                validation_loss=validation_loss,
+                duration_seconds=perf_counter() - epoch_started,
+                gradient_norm=gradient_norm_sum / max(batch_count, 1),
+                batch_count=batch_count,
+            )
             history.append(metrics)
             if on_epoch is not None:
                 on_epoch(metrics)
