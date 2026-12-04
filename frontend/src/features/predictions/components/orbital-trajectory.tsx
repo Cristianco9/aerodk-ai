@@ -7,6 +7,7 @@ type OrbitalFeatures = Record<string, number>;
 const EARTH_RADIUS_KM = 6371;
 const ORBIT_RADIUS_PX = 205;
 const CHECKPOINTS = [0, 0.25, 0.5, 0.75, 1];
+const SIMULATION_DURATION_MS = 180_000;
 
 export function OrbitalTrajectory({ features, deltaA, horizonHours }: { features: OrbitalFeatures; deltaA: number | null; horizonHours: number }) {
   const altitude = finiteOr(features.altitude_km, 420);
@@ -26,10 +27,9 @@ export function OrbitalTrajectory({ features, deltaA, horizonHours }: { features
   const estimatedDelta = deltaA ?? 0;
   const predictedPerigeeAltitude = predictedAxis * (1 - eccentricity) - EARTH_RADIUS_KM;
   const [simulationProgress, setSimulationProgress] = useState(0);
-  const simulationDurationMs = 30_000;
   useEffect(() => {
     const started = performance.now();
-    const timer = window.setInterval(() => setSimulationProgress(((performance.now() - started) % simulationDurationMs) / simulationDurationMs), 100);
+    const timer = window.setInterval(() => setSimulationProgress(((performance.now() - started) % SIMULATION_DURATION_MS) / SIMULATION_DURATION_MS), 100);
     return () => window.clearInterval(timer);
   }, [altitude, eccentricity, inclination, raan, meanMotion, estimatedDelta, horizonHours]);
   const simulationHours = simulationProgress * horizonHours;
@@ -81,7 +81,7 @@ export function OrbitalTrajectory({ features, deltaA, horizonHours }: { features
       <g className="orbit-scene-caption"><circle cx="30" cy="34" r="4" fill="#62c4dd"/><text x="43" y="39">TIERRA</text><text x="790" y="39" textAnchor="end">HORIZONTE: {horizonHours} H</text></g>
     {livePoint.depth >= 0 && <SatelliteMarker point={livePoint}/>}</svg>
       <aside className="orbital-telemetry" aria-label="Telemetría orbital actual">
-        <div className="telemetry-header"><span className="telemetry-live-dot"/><div><strong>TELEMETRÍA EN VIVO</strong><small>Simulación acelerada · 30 s = {horizonHours} h</small></div></div>
+        <div className="telemetry-header"><span className="telemetry-live-dot"/><div><strong>TELEMETRÍA EN VIVO</strong><small>Simulación acelerada · 3 min = {horizonHours} h</small></div></div>
         <div className="telemetry-primary"><span>Altitud actual simulada</span><strong>{telemetry.altitude.toFixed(2)} km</strong></div>
         <div className="telemetry-primary"><span>Velocidad orbital</span><strong>{telemetry.speed.toFixed(3)} km/s</strong></div>
         <dl>
