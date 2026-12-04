@@ -2,7 +2,7 @@
 
 The production overlay replaces the Django development server with a separate image that runs Gunicorn as an unprivileged user. WhiteNoise serves Django admin static assets collected into the image. Dataset uploads and registered model artifacts stay on the private `dataset_uploads` volume. The frontend and backend ports remain bound to host loopback; an external TLS reverse proxy must route public HTTPS traffic to the frontend and redirect public HTTP to HTTPS.
 
-This Compose profile does not provision certificates, a public reverse proxy, cloud secrets, managed PostgreSQL, or automated backups. Those remain operator responsibilities. Do not expose the backend or frontend container ports directly to the internet.
+This Compose profile does not provision certificates, a public reverse proxy, cloud secrets, or managed PostgreSQL. Backup and restore scripts are provided, but scheduling, off-host encryption, retention, and recovery drills remain operator responsibilities. Do not expose the backend or frontend container ports directly to the internet.
 
 ## Configure and start
 
@@ -46,13 +46,20 @@ HSTS is set to one year by default. Enable this profile only after HTTPS is cont
 
 ## Database and private-file backups
 
-The PostgreSQL volume contains account, metadata, audit, and prediction records. The `dataset_uploads` volume contains uploaded datasets and model artifacts; a database dump alone is not a complete backup. Schedule protected backups of both resources, encrypt them outside the application host, and test restoration before relying on them.
-
-For a manual PostgreSQL dump using the sample database names:
+The PostgreSQL volume contains account, metadata, audit, and prediction records. The `dataset_uploads` volume contains uploaded datasets and model artifacts; a database dump alone is not a complete backup. The backup script writes a PostgreSQL custom-format dump and a private-file archive into one checksummed bundle. It refuses to run while the backend or worker is accepting writes, so schedule it during a maintenance window and leave those services stopped until the backup finishes.
 
 ```sh
-mkdir -p backups
-docker compose --env-file .env.production -f docker-compose.yml -f docker-compose.production.yml exec -T db pg_dump -U aerodk_user -d aerodk_db -Fc > backups/aerodk.dump
+scripts/backup-production.sh
+scripts/restore-production.sh --verify backups/aerodk-<timestamp>.tar.gz
 ```
 
-Restore into a planned maintenance window after stopping the backend and worker. Use `pg_restore --clean --if-exists --no-owner` against an empty or explicitly replaceable database, then restore the matching private-file volume snapshot before restarting services. Verify account access, dataset listing, and model inference with a known fixture after recovery. Keep backup retention and key management in the operator's backup system.
+`AERODK_ENV_FILE` and `AERODK_BACKUP_DIR` can override the default environment file and output directory. Copy the bundle to protected off-host storage, encrypt it there, and configure retention outside this repository; the script does not schedule or rotate backups.
+
+For a destructive restore, stop the backend and worker, verify the bundle, then run the restore command and type `RESTORE` at its prompt:
+
+```sh
+scripts/restore-production.sh --verify backups/aerodk-<timestamp>.tar.gz
+scripts/restore-production.sh --confirm backups/aerodk-<timestamp>.tar.gz
+```
+
+Restore replaces the configured database and private media volume. After it finishes, verify account access, dataset listing, model artifact integrity, and inference with a known fixture before restarting backend and worker. Test this procedure against an isolated environment before depending on it for disaster recovery.
