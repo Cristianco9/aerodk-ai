@@ -9,7 +9,7 @@ User = get_user_model()
 class UserPublicSerializer(serializers.ModelSerializer):
     class Meta:
         model = User
-        fields = ("id", "username", "email", "first_name", "last_name")
+        fields = ("id", "username", "email", "first_name", "last_name", "role")
 
 
 class RegistrationSerializer(serializers.ModelSerializer):
@@ -47,8 +47,8 @@ class RegistrationSerializer(serializers.ModelSerializer):
 class ProfileSerializer(serializers.ModelSerializer):
     class Meta:
         model = User
-        fields = ("id", "username", "email", "first_name", "last_name")
-        read_only_fields = ("id", "username")
+        fields = ("id", "username", "email", "first_name", "last_name", "role")
+        read_only_fields = ("id", "username", "role")
 
     def validate_email(self, value):
         normalized = value.strip().lower()

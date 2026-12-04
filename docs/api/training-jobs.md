@@ -2,7 +2,7 @@
 
 Training runs execute in a Celery worker, never inside the API request. Docker Compose provides Redis as the broker and a single-concurrency worker; the worker shares the private dataset/artifact volume and imports the standalone NumPy engine from `ml/src/`.
 
-Authenticated endpoints:
+Authenticated endpoints are owner-scoped for reads. Only accounts with the `researcher` or `administrator` role (or Django superusers) may submit and cancel training jobs. New registrations default to `standard_user`; an authorized operator assigns elevated application roles in Django admin. The role is not writable through registration or profile endpoints.
 
 - `POST /api/v1/training-jobs/` accepts an owned validated `dataset` id, `name`, `feature_set` (`full` or `orbital_only`), and optional `seed`, `epochs`, `batch_size`, `patience`, and `learning_rate`. It returns HTTP 202 with a `QUEUED` job.
 - `GET /api/v1/training-jobs/` lists the caller's jobs.

@@ -22,6 +22,7 @@ class AuthenticationApiTests(TestCase):
                 "email": email,
                 "first_name": "Kelly",
                 "last_name": "Nova",
+                "role": "administrator",
                 "password": PASSWORD,
                 "password_confirm": PASSWORD,
             },
@@ -40,6 +41,7 @@ class AuthenticationApiTests(TestCase):
 
         self.assertEqual(response.status_code, 201)
         self.assertEqual(response.data["username"], "kelly-nova")
+        self.assertEqual(response.data["role"], User.Role.STANDARD)
         self.assertNotIn("password", response.data)
         self.assertTrue(User.objects.filter(username="kelly-nova").exists())
 
@@ -131,13 +133,14 @@ class AuthenticationApiTests(TestCase):
 
         response = self.client.patch(
             "/api/v1/auth/profile/",
-            {"email": "new-address@example.org", "username": "changed-name"},
+            {"email": "new-address@example.org", "username": "changed-name", "role": "administrator"},
             format="json",
         )
 
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.data["email"], "new-address@example.org")
         self.assertEqual(response.data["username"], "kelly-nova")
+        self.assertEqual(response.data["role"], User.Role.STANDARD)
 
     def test_profile_requires_authentication(self):
         response = self.client.get("/api/v1/auth/profile/")

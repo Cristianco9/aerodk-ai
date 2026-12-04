@@ -22,7 +22,9 @@ class TrainingJobApiTests(TestCase):
         override.enable()
         self.addCleanup(override.disable)
         self.addCleanup(self.media.cleanup)
-        self.owner = User.objects.create_user(username="job-owner", password="password")
+        self.owner = User.objects.create_user(
+            username="job-owner", password="password", role=User.Role.RESEARCHER
+        )
         self.other = User.objects.create_user(username="job-other", password="password")
         self.dataset = self.make_dataset(self.owner, "owner-data")
         self.other_dataset = self.make_dataset(self.other, "other-data")
@@ -70,6 +72,32 @@ class TrainingJobApiTests(TestCase):
         )
         self.assertEqual(response.status_code, 400)
         self.assertEqual(TrainingJob.objects.count(), 0)
+
+    def test_standard_users_cannot_start_or_cancel_training(self):
+        standard = User.objects.create_user(username="standard-user", password="password")
+        dataset = self.make_dataset(standard, "standard-data")
+        self.client.force_authenticate(standard)
+
+        response = self.client.post(
+            "/api/v1/training-jobs/",
+            {"dataset": dataset.pk, "name": "denied", "feature_set": "full"},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 403)
+        self.assertEqual(TrainingJob.objects.count(), 0)
+        job = TrainingJob.objects.create(
+            owner=standard,
+            dataset=dataset,
+            name="private queued job",
+            feature_set="full",
+            configuration={"epochs": 5},
+            task_id="00000000-0000-0000-0000-000000000099",
+        )
+        cancel = self.client.post(f"/api/v1/training-jobs/{job.public_id}/cancel/", {}, format="json")
+        self.assertEqual(cancel.status_code, 403)
+        job.refresh_from_db()
+        self.assertEqual(job.status, TrainingJob.Status.QUEUED)
 
     def test_job_status_reads_are_not_throttled_with_the_submission_quota(self):
         with patch("apps.training.views.ScopedRateThrottle.allow_request", return_value=False):

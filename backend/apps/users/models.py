@@ -1,12 +1,11 @@
 from django.contrib.auth.models import AbstractUser
+from django.db import models
 
 
 class User(AbstractUser):
-    """
-    Custom user model for AeroDK AI.
+    class Role(models.TextChoices):
+        STANDARD = "standard_user", "Standard user"
+        RESEARCHER = "researcher", "Researcher"
+        ADMINISTRATOR = "administrator", "Administrator"
 
-    Additional user attributes and profile relationships
-    will be implemented as the authentication module evolves.
-    """
-
-    pass
+    role = models.CharField(max_length=20, choices=Role.choices, default=Role.STANDARD)

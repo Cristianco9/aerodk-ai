@@ -4,6 +4,7 @@ export type PublicUser = {
   email: string;
   first_name: string;
   last_name: string;
+  role: "standard_user" | "researcher" | "administrator";
 };
 
 export type AuthError = {

@@ -51,5 +51,8 @@ async function fetchProfile(access: string): Promise<Response> {
 function isPublicUser(value: unknown): value is PublicUser {
   if (!value || typeof value !== "object") return false;
   const user = value as Record<string, unknown>;
-  return typeof user.id === "number" && typeof user.username === "string" && typeof user.email === "string";
+  return typeof user.id === "number"
+    && typeof user.username === "string"
+    && typeof user.email === "string"
+    && ["standard_user", "researcher", "administrator"].includes(String(user.role));
 }

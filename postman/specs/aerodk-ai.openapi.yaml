@@ -680,13 +680,14 @@ components:
         results: {type: array, items: {}}
     User:
       type: object
-      required: [id, username, email, first_name, last_name]
+      required: [id, username, email, first_name, last_name, role]
       properties:
         id: {type: integer}
         username: {type: string}
         email: {type: string, format: email}
         first_name: {type: string}
         last_name: {type: string}
+        role: {type: string, enum: [standard_user, researcher, administrator], readOnly: true}
     RegistrationRequest:
       type: object
       required: [username, email, password, password_confirm]

@@ -1,5 +1,9 @@
 # Authentication and authorization
 
+## Account roles
+
+New self-registered accounts receive the `standard_user` role. `researcher` and `administrator` roles are assigned by an authorized operator through Django admin. The public registration and profile APIs never accept role changes, and profile responses expose the current role for client-side interface decisions. API permissions remain authoritative: only researchers, administrators, and Django superusers may submit or cancel resource-consuming training jobs. Job reads and all private data remain owner-scoped.
+
 ## API routes
 
 - `POST /api/v1/auth/register/` creates an account after password validation and confirmation.
@@ -14,7 +18,7 @@ Access tokens last 10 minutes. Refresh tokens last one day, rotate on use, and a
 
 The API authenticates protected routes with bearer JWTs. The Django admin continues to use Django's session authentication. The Next.js BFF keeps access and refresh tokens in HttpOnly, SameSite cookies and does not store tokens in browser localStorage. Production deployments must enable Secure cookies and serve the frontend over HTTPS. The BFF proxies authenticated requests without exposing token values to client JavaScript.
 
-Registration is open in this development stage. Role-specific domain permissions will be attached to resource actions when those APIs are introduced; current protected profile operations are self-scoped, and Django's built-in staff/superuser flags remain the admin authority.
+Registration is open in this development stage. User roles govern application capabilities while Django's built-in staff/superuser flags separately govern Django admin access. A researcher role does not grant Django admin access.
 
 ## Audit events
 

@@ -2,7 +2,7 @@ from django.db import transaction
 from django.utils import timezone
 from rest_framework import status, viewsets
 from rest_framework.decorators import action
-from rest_framework.permissions import IsAuthenticated
+from rest_framework.permissions import BasePermission, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 
@@ -10,6 +10,20 @@ from apps.audit.services import record_event
 from .models import TrainingJob
 from .serializers import TrainingJobCreateSerializer, TrainingJobSerializer
 from .services import TrainingQueueError, cancel_training_job, create_training_job
+
+
+class CanManageTraining(BasePermission):
+    """Only researchers and administrators can start or cancel training work."""
+
+    message = "A researcher or administrator role is required for training operations."
+
+    def has_permission(self, request, view):
+        user = request.user
+        return bool(
+            user
+            and user.is_authenticated
+            and (user.is_superuser or user.role in {user.Role.RESEARCHER, user.Role.ADMINISTRATOR})
+        )
 
 
 class TrainingJobViewSet(viewsets.GenericViewSet):
@@ -25,6 +39,11 @@ class TrainingJobViewSet(viewsets.GenericViewSet):
         if self.action in {"list", "retrieve"}:
             return []
         return super().get_throttles()
+
+    def get_permissions(self):
+        if self.action in {"create", "cancel"}:
+            return [CanManageTraining()]
+        return [permission() for permission in self.permission_classes]
 
     def get_queryset(self):
         return TrainingJob.objects.filter(owner=self.request.user).select_related("dataset", "model_version")
