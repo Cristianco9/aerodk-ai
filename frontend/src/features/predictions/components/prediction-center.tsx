@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
+import { OrbitalTrajectory } from "./orbital-trajectory";
 
 type Metrics = { mae?: number | null; rmse?: number | null; r2?: number | null };
 type ModelVersion = {
@@ -144,7 +145,10 @@ export function PredictionCenter() {
           <button className="classroom-predict-button" type="submit" disabled={submitting}>{submitting ? "Calculando…" : "Calcular predicción"}</button>
         </form>
       </section>
-      {latest && <section className="classroom-result" aria-live="polite"><span>CAMBIO ESTIMADO DEL SEMIEJE MAYOR</span><strong>{formatSigned(latest.estimate)} {latest.units}</strong><p>Horizonte: {latest.horizon_hours} horas · Resultado de demostración, no una medición orbital.</p></section>}
+      {latest && <>
+        <section className="classroom-result" aria-live="polite"><span>CAMBIO ESTIMADO DEL SEMIEJE MAYOR</span><strong>{formatSigned(latest.estimate)} {latest.units}</strong><p>Horizonte: {latest.horizon_hours} horas · Resultado de demostración, no una medición orbital.</p></section>
+        <OrbitalTrajectory features={latest.input_features} deltaA={latest.estimate} horizonHours={latest.horizon_hours} />
+      </>}
       <section className="classroom-history"><div><h2>Últimas predicciones</h2></div>
         {history.length === 0 ? <p>Aún no has hecho una predicción.</p> : <ul>{history.slice(0, 5).map((item) => <li key={item.public_id}><strong>{formatSigned(item.estimate)} {item.units}</strong><span>{item.horizon_hours} h · {formatTime(item.created_at)}</span></li>)}</ul>}
       </section>

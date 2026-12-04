@@ -74,7 +74,6 @@ export function DashboardShell({ children }: Readonly<{ children?: React.ReactNo
     {menuOpen && <button className="sidebar-scrim" aria-label="Cerrar navegación" onClick={() => setMenuOpen(false)} />}
     <aside id="primary-navigation" className={`sidebar${menuOpen ? " is-open" : ""}`}>
       <div className="brand-pad"><Brand /></div>
-      <div className="workspace-switch"><span className="workspace-avatar">A</span><span><strong>AeroDK de aula</strong><small>DEMOSTRACIÓN</small></span></div>
       <span className="side-label">Menú</span>
       <nav aria-label="Navegación principal"><ul className="nav-list">
         {navigation.map((item) => <li key={item.href}><Link className={`nav-item${pathname === item.href ? " current" : ""}`} href={item.href} aria-current={pathname === item.href ? "page" : undefined} onClick={() => setMenuOpen(false)}>
