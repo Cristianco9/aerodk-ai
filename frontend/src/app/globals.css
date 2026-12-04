@@ -584,6 +584,18 @@ a { color: inherit; text-decoration: none; }
 .classroom-model-summary { margin-bottom: 20px; }
 .classroom-model-select { display: grid; gap: 7px; margin: 12px 0 20px; font-weight: 700; }
 .classroom-model-select select, .classroom-input-grid input { min-height: 48px; padding: 8px 12px; border: 1px solid #9aafa0; border-radius: 8px; color: var(--ink); background: #fff; font: inherit; }
+.prediction-model-choices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 15px; }
+.prediction-model-choices .classroom-model-select { min-width: 0; margin: 10px 0 16px; }
+.prediction-training-summary { display: grid; gap: 13px; margin: 8px 0 20px; padding: 17px; border: 1px solid #d8e3d5; border-radius: 11px; background: #f5f8f2; }
+.prediction-training-summary-heading { display: flex; align-items: end; justify-content: space-between; gap: 12px; }
+.prediction-training-summary-heading > div { display: grid; gap: 5px; }
+.prediction-training-summary-heading span { color: #63806a; font: 700 13px ui-monospace, monospace; letter-spacing: .06em; }
+.prediction-training-summary-heading strong { color: #244b37; font-size: 19px; }
+.prediction-training-summary-heading small { color: #728579; font-size: 14px; }
+.prediction-training-summary-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 9px; }
+.prediction-training-summary-grid > div { display: grid; gap: 5px; min-width: 0; padding: 11px; border: 1px solid #e0e9dc; border-radius: 8px; background: #fff; }
+.prediction-training-summary-grid span { color: #728078; font-size: 13px; }
+.prediction-training-summary-grid strong { overflow-wrap: anywhere; color: #284d39; font-size: 16px; font-variant-numeric: tabular-nums; }
 .classroom-input-details { margin: 20px 0 4px; padding: 16px; border: 1px solid var(--line); border-radius: 9px; color: var(--ink-soft); }
 .classroom-input-details summary { cursor: pointer; color: var(--forest); font-size: 18px; font-weight: 700; }
 .classroom-input-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 15px; margin-top: 18px; }
@@ -766,6 +778,7 @@ button, input, select, textarea { font-size: max(16px, 1em); }
 
 @media (max-width: 760px) {
   .classroom-steps, .classroom-input-grid, .classroom-metrics, .classroom-training-stats, .classroom-evaluation-chart { grid-template-columns: 1fr; }
+  .prediction-model-choices, .prediction-training-summary-grid { grid-template-columns: 1fr; }
   .orbital-trajectory-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .orbital-live-layout { grid-template-columns: 1fr; }
   .orbital-telemetry { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -779,6 +792,7 @@ button, input, select, textarea { font-size: max(16px, 1em); }
   .classroom-chart-heading, .orbital-trajectory-heading { align-items: start; flex-direction: column; }
   .classroom-chart-legend { font-size: 14px; }
   .orbital-trajectory-svg { min-height: 0; }
+  .prediction-training-summary-heading { align-items: start; flex-direction: column; }
   .training-kpi-grid, .training-run-details, .training-evaluation-grid, .selected-epoch-metrics, .training-glossary > div { grid-template-columns: 1fr; }
   .training-observatory-header, .training-chart-header { flex-direction: column; }
   .training-live-badge { align-self: start; }

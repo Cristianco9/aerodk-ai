@@ -4,16 +4,25 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { OrbitalTrajectory } from "./orbital-trajectory";
 
-type Metrics = { mae?: number | null; rmse?: number | null; r2?: number | null };
+type Metrics = { mae?: number | null; rmse?: number | null; r2?: number | null; sample_count?: number | null };
+type DatasetSummary = { id: number; name: string; row_count: number; horizon_hours: number; source: string; created_at: string };
 type ModelVersion = {
   id: number;
   public_id: string;
   name: string;
   version: number;
+  dataset: number | null;
+  dataset_summary: DatasetSummary | null;
+  dataset_version: string;
   horizon_hours: number;
+  feature_set: string;
+  training_metrics: Metrics;
+  validation_metrics: Metrics;
   preprocessing: { feature_names?: unknown };
   test_metrics: Metrics;
+  created_at: string;
   is_active: boolean;
+  is_owned_by_caller: boolean;
 };
 type Prediction = {
   public_id: string;
@@ -53,6 +62,7 @@ const FEATURE_LABELS: Record<string, string> = {
 export function PredictionCenter() {
   const [models, setModels] = useState<ModelVersion[]>([]);
   const [selectedId, setSelectedId] = useState("");
+  const [selectedDatasetId, setSelectedDatasetId] = useState<number | null>(null);
   const [values, setValues] = useState<Record<string, string>>({});
   const [history, setHistory] = useState<Prediction[]>([]);
   const [loading, setLoading] = useState(true);
@@ -82,19 +92,35 @@ export function PredictionCenter() {
     return () => controller.abort();
   }, []);
 
-  const activeModels = useMemo(() => models.filter((model) => model.is_active && featureNames(model).length > 0), [models]);
-  const selectedModel = activeModels.find((model) => model.public_id === selectedId) ?? activeModels[0] ?? null;
+  const selectableModels = useMemo(
+    () => models.filter((model) => model.is_owned_by_caller && model.dataset !== null && model.dataset_summary && featureNames(model).length > 0),
+    [models],
+  );
+  const datasetOptions = useMemo(() => {
+    const seen = new Map<number, DatasetSummary>();
+    for (const model of selectableModels) if (model.dataset_summary) seen.set(model.dataset_summary.id, model.dataset_summary);
+    return [...seen.values()].sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
+  }, [selectableModels]);
+  const activeDatasetId = selectableModels.find((model) => model.is_active)?.dataset ?? null;
+  const selectedDataset = datasetOptions.find((dataset) => dataset.id === selectedDatasetId)
+    ?? datasetOptions.find((dataset) => dataset.id === activeDatasetId)
+    ?? datasetOptions[0]
+    ?? null;
+  const datasetModels = selectableModels.filter((model) => model.dataset === selectedDataset?.id)
+    .sort((a, b) => Number(b.is_active) - Number(a.is_active) || b.version - a.version);
+  const selectedModel = datasetModels.find((model) => model.public_id === selectedId) ?? datasetModels[0] ?? null;
   const features = selectedModel ? featureNames(selectedModel) : [];
   const previewFeatures = Object.fromEntries(features.map((feature) => {
     const value = values[feature];
     return [feature, value !== undefined && value.trim() !== "" && Number.isFinite(Number(value)) ? Number(value) : Number(DEMO_VALUES[feature] ?? 0)];
   }));
-  const predictionMatchesInputs = Boolean(latest && features.every((feature) => latest.input_features[feature] === previewFeatures[feature]));
+  const predictionMatchesInputs = Boolean(latest && latest.model_version === selectedModel?.public_id && features.every((feature) => latest.input_features[feature] === previewFeatures[feature]));
 
   useEffect(() => {
-    if (!selectedModel) return setValues({});
+    if (!selectedModel) { setValues({}); return; }
     setSelectedId(selectedModel.public_id);
     setValues(Object.fromEntries(features.map((feature) => [feature, DEMO_VALUES[feature] ?? "0"])));
+    setLatest(null);
   // Reset example inputs only when the selected model changes.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedModel?.public_id]);
@@ -134,15 +160,32 @@ export function PredictionCenter() {
     <div className="page-heading"><div><span className="form-kicker">DEMO DE AULA</span><h1>Predicción</h1><p>Los valores de ejemplo ya están preparados. Presiona el botón para probar el modelo.</p></div></div>
     {error && <div className="classroom-error" role="alert">{error}</div>}
     {loading && <section className="classroom-status-card" role="status">Cargando el modelo…</section>}
-    {!loading && activeModels.length === 0 && <section className="classroom-status-card">
-      <span className="classroom-status-label">MODELO NO DISPONIBLE</span><h2>Primero inicia la demo</h2>
-      <p>Ejecuta el comando de inicio y espera a que el entrenamiento termine. No necesitas cargar ningún archivo.</p>
+    {!loading && selectableModels.length === 0 && <section className="classroom-status-card">
+      <span className="classroom-status-label">MODELO NO DISPONIBLE</span><h2>Primero inicia un entrenamiento</h2>
+      <p>Predicción muestra los datasets que ya tienen un modelo entrenado. Inicia la demo o termina un entrenamiento para que aparezca aquí.</p>
       <code>scripts/classroom-demo.sh</code><Link className="classroom-primary-link" href="/model-lab">Ver Entrenamiento</Link>
     </section>}
-    {!loading && selectedModel && <>
+    {!loading && selectedModel && selectedDataset && <>
       <section className="classroom-prediction-panel" aria-labelledby="prediction-title">
         <div className="classroom-model-summary"><span className="classroom-status-label">MODELO LISTO</span><h2 id="prediction-title">{selectedModel.name} · versión {selectedModel.version}</h2><p>Estimación para las próximas {selectedModel.horizon_hours} horas.</p></div>
-        {activeModels.length > 1 && <label className="classroom-model-select"><span>Modelo</span><select value={selectedModel.public_id} onChange={(event) => setSelectedId(event.target.value)}>{activeModels.map((model) => <option key={model.public_id} value={model.public_id}>{model.name} · v{model.version}</option>)}</select></label>}
+        <div className="prediction-model-choices">
+          <label className="classroom-model-select"><span>Dataset de entrenamiento</span><select value={selectedDataset.id} onChange={(event) => { setSelectedDatasetId(Number(event.target.value)); setSelectedId(""); }}>
+            {datasetOptions.map((dataset) => <option key={dataset.id} value={dataset.id}>{dataset.name} · {dataset.row_count.toLocaleString("es-CO")} registros</option>)}
+          </select></label>
+          {datasetModels.length > 1 && <label className="classroom-model-select"><span>Modelo entrenado con este dataset</span><select value={selectedModel.public_id} onChange={(event) => setSelectedId(event.target.value)}>{datasetModels.map((model) => <option key={model.public_id} value={model.public_id}>{model.name} · v{model.version}{model.is_active ? " · recomendado" : " · histórico"}</option>)}</select></label>}
+        </div>
+        <section className="prediction-training-summary" aria-label="Información del entrenamiento seleccionado">
+          <div className="prediction-training-summary-heading"><div><span>DATASET SELECCIONADO</span><strong>{selectedDataset.name}</strong></div><small>{selectedDataset.source || "Fuente no especificada"}</small></div>
+          <div className="prediction-training-summary-grid">
+            <SummaryValue label="Registros del dataset" value={selectedDataset.row_count.toLocaleString("es-CO")}/>
+            <SummaryValue label="Entrenamiento" value={`${selectedModel.training_metrics.sample_count?.toLocaleString("es-CO") ?? "—"} muestras`}/>
+            <SummaryValue label="Validación" value={`${selectedModel.validation_metrics.sample_count?.toLocaleString("es-CO") ?? "—"} muestras`}/>
+            <SummaryValue label="Prueba · MAE" value={selectedModel.test_metrics.mae == null ? "—" : `${selectedModel.test_metrics.mae.toFixed(4)} km`}/>
+            <SummaryValue label="Prueba · RMSE" value={selectedModel.test_metrics.rmse == null ? "—" : `${selectedModel.test_metrics.rmse.toFixed(4)} km`}/>
+            <SummaryValue label="Prueba · R²" value={selectedModel.test_metrics.r2?.toFixed(3) ?? "—"}/>
+            <SummaryValue label="Versión de datos" value={selectedModel.dataset_version.slice(0, 12) || "—"}/>
+          </div>
+        </section>
         <form onSubmit={submit}>
           <details className="classroom-input-details"><summary>Ver o cambiar los valores de ejemplo</summary>
             <div className="classroom-input-grid">{features.map((feature) => <label key={feature}><span>{FEATURE_LABELS[feature] ?? feature}</span><input type="number" step="any" value={values[feature] ?? ""} onChange={(event) => setValues((current) => ({ ...current, [feature]: event.target.value }))} /></label>)}</div>
@@ -153,11 +196,18 @@ export function PredictionCenter() {
       {latest && predictionMatchesInputs && <section className="classroom-result" aria-live="polite"><span>CAMBIO ESTIMADO DEL SEMIEJE MAYOR</span><strong>{formatSigned(latest.estimate)} {latest.units}</strong><p>Horizonte: {latest.horizon_hours} horas · Resultado de demostración, no una medición orbital.</p></section>}
       <OrbitalTrajectory features={previewFeatures} deltaA={predictionMatchesInputs ? latest?.estimate ?? null : null} horizonHours={selectedModel.horizon_hours}/>
       <section className="classroom-history"><div><h2>Últimas predicciones</h2></div>
-        {history.length === 0 ? <p>Aún no has hecho una predicción.</p> : <ul>{history.slice(0, 5).map((item) => <li key={item.public_id}><strong>{formatSigned(item.estimate)} {item.units}</strong><span>{item.horizon_hours} h · {formatTime(item.created_at)}</span></li>)}</ul>}
+        {history.length === 0 ? <p>Aún no has hecho una predicción.</p> : <ul>{history.slice(0, 5).map((item) => {
+          const sourceModel = models.find((model) => model.public_id === item.model_version);
+          return <li key={item.public_id}><strong>{formatSigned(item.estimate)} {item.units}</strong><span>{item.horizon_hours} h · {sourceModel?.dataset_summary?.name ?? "Dataset histórico"} · {sourceModel ? `v${sourceModel.version}` : "modelo anterior"} · {formatTime(item.created_at)}</span></li>;
+        })}</ul>}
       </section>
     </>}
     <p className="classroom-note">Esta práctica usa datos sintéticos. El resultado demuestra el flujo de la aplicación y no debe interpretarse como una predicción real de órbita.</p>
   </div>;
+}
+
+function SummaryValue({ label, value }: { label: string; value: string }) {
+  return <div><span>{label}</span><strong>{value}</strong></div>;
 }
 
 function featureNames(model: ModelVersion): string[] {
