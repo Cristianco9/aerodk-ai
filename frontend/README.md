@@ -10,7 +10,7 @@ From the repository root:
 docker compose up --build -d
 ```
 
-Open <http://localhost:3000>. The frontend reaches Django through the private Compose network at `http://backend:8000/api/v1`; browser requests use same-origin `/api/auth/*` route handlers.
+Open <http://localhost:3000>. Compose sets `APP_ORIGIN` to this local public origin for the BFF request-origin check. If you use another host or port, set `APP_ORIGIN` in the root `.env` to match it. The frontend reaches Django through the private Compose network at `http://backend:8000/api/v1`; browser requests use same-origin `/api/auth/*` route handlers.
 
 ## Run the frontend directly
 

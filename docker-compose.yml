@@ -105,6 +105,7 @@ services:
     environment:
       NODE_ENV: production
       AUTH_COOKIE_SECURE: ${AUTH_COOKIE_SECURE:-false}
+      APP_ORIGIN: ${APP_ORIGIN:-http://localhost:3000}
       DJANGO_API_URL: http://backend:8000/api/v1
     depends_on:
       backend:
