@@ -286,7 +286,7 @@ function interpretR2(value?: number | null) {
   return value < 0 ? "Por debajo de predecir el promedio" : value < .5 ? "Explica parte de la variación" : "Buen ajuste en esta partición";
 }
 function formatAxis(value: number, mode: ChartMode) {
-  if (mode === "duration") return `${value.toFixed(2)} s`;
+  if (mode === "duration") return Math.abs(value) < 1 ? `${(value * 1000).toFixed(2)} ms` : `${value.toFixed(2)} s`;
   if (mode === "gradient") return value.toExponential(1);
   if (mode === "gap") return value.toExponential(1);
   return value.toExponential(1);
