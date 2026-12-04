@@ -83,6 +83,23 @@ class FeatureEngineeringTests(unittest.TestCase):
         self.assertEqual(row["target_epoch"], "2025-03-04T12:00:00Z")
         self.assertAlmostEqual(row["delta_a_km"], -1.0)
 
+    def test_preserves_subsecond_epochs_that_share_a_whole_second(self):
+        precise = [
+            orbital(self.start - timedelta(hours=24), 6800, 15.51),
+            orbital(self.start.replace(microsecond=100_000), 6799.9, 15.50),
+            orbital(self.start.replace(microsecond=500_000), 6799.8, 15.499),
+            orbital(self.start + timedelta(hours=24), 6798, 15.49),
+        ]
+
+        result = build_supervised_rows(precise, self.weather)
+
+        observations = [row["observation_epoch"] for row in result.rows]
+        self.assertEqual(observations, [
+            "2025-03-03T12:00:00.100000Z",
+            "2025-03-03T12:00:00.500000Z",
+        ])
+        self.assertEqual(len(set(observations)), 2)
+
     def test_rejects_duplicate_epochs_weather_days_and_unsupported_horizons(self):
         with self.assertRaisesRegex(DataPreparationError, "Duplicate satellite TLE"):
             build_supervised_rows([self.records[0], self.records[0]], self.weather)

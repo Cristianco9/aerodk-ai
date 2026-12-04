@@ -51,7 +51,9 @@ def _finite(value: float, name: str) -> float:
 
 
 def _iso(value: datetime) -> str:
-    return _utc(value).isoformat(timespec="seconds").replace("+00:00", "Z")
+    # Preserve source sub-second TLE epochs so distinct records do not collapse
+    # into duplicate (satellite, observation_epoch) keys in the supervised CSV.
+    return _utc(value).isoformat().replace("+00:00", "Z")
 
 
 def build_supervised_rows(

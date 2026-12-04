@@ -56,7 +56,9 @@ target, its semi-major axis is used directly. Otherwise the target is linearly
 interpolated between the TLEs bracketing that exact target time, provided those
 records are no more than 48 hours apart (configurable up to seven days). The CSV
 stores the exact requested target epoch and reports the number of interpolated
-targets. It never extrapolates or mixes prediction horizons. This retrospective
+targets. Observation and target epochs preserve available sub-second precision,
+so distinct TLE records within one second retain unique timestamps in the CSV.
+It never extrapolates or mixes prediction horizons. This retrospective
 label interpolation uses TLEs on both sides of the target time; neither TLE is an
 input feature. It remains an approximation and can smooth unobserved maneuvers or
 other discontinuities, which must be considered when interpreting metrics.
