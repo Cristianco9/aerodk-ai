@@ -8,6 +8,7 @@ WORKDIR /app
 ENV NEXT_TELEMETRY_DISABLED=1
 COPY --from=dependencies /app/node_modules ./node_modules
 COPY frontend/ ./
+RUN npm test
 RUN npm run build
 
 FROM node:22-bookworm-slim AS runner
