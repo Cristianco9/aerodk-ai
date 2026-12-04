@@ -23,6 +23,25 @@ DJANGO_API_URL=http://127.0.0.1:8000/api/v1 npm run dev
 
 The API must be running and reachable at `DJANGO_API_URL`. For a production image, build from the repository root with `docker build -f frontend/Dockerfile .`.
 
+## Frontend verification
+
+From this directory, run the fast BFF contract tests and browser journeys with:
+
+```sh
+npm ci
+npm test
+npm run typecheck
+npm run build
+npx playwright install chromium
+npm run test:e2e
+```
+
+Playwright launches the Next.js test server on loopback. The
+browser tests cover anonymous route protection, login errors, the authenticated
+dashboard, client-side registration validation, and sign-out. They stub API
+responses so they do not create accounts or depend on external data; direct
+BFF request behavior is covered by `npm test`.
+
 ## Authentication boundary
 
 The browser submits credentials to the Next.js route handlers. The BFF forwards authentication requests to Django and keeps access and refresh JWTs in `HttpOnly`, `SameSite=Lax` cookies; client JavaScript receives only success or public profile data. Cookie `Secure` follows production mode by default and can be forced with `AUTH_COOKIE_SECURE=true`. Local plain HTTP Compose sets it to false; production deployments must serve HTTPS and enable it. POST handlers reject requests whose Origin differs from the application origin. Session responses are not cached.
