@@ -1,0 +1,82 @@
+# 2024 public-cohort ablation result
+
+## Result status
+
+This is a completed exploratory experiment on one public historical cohort. It
+does **not** validate the MLP as a useful predictor. The MLP did not beat the
+linear or persistence baselines on the held-out satellite test set, so this run
+was not registered or activated as an inference model.
+
+## Data and provenance
+
+- Period: 2024-01-01 through 2024-12-31 UTC.
+- Orbit source: [ETH Zurich Satellite Database API](https://satdb.ethz.ch/api-documentation/),
+  which archives TLE records collected from CelesTrak. The archive has operated
+  continuously since March 2023 ([ETH Zurich database description](https://satdb.ethz.ch/about/)).
+- Space weather: [CelesTrak `SW-Last5Years.csv`](https://celestrak.org/SpaceData/SW-Last5Years.csv).
+  Only observed F10.7 rows were imported; one 2024 row with a non-observed
+  qualifier was excluded. The file's source fields and units are described in
+  [CelesTrak's format documentation](https://celestrak.org/SpaceData/spacewx-format.php).
+- Selection: the 20 NORAD IDs recorded by `scripts/fetch_public_cohort.py` and
+  the local `data/raw/public-cohort-manifest.json`.
+- Imported records: 3,926 TLE observations across 20 satellites and 365 observed
+  daily weather records.
+- Row construction: 3,906 candidate observations; 130 lacked lagged weather and
+  91 lacked usable target bracketing TLEs. The remaining 3,685 rows all use
+  bounded interpolation at the exact 24-hour target epoch, with a maximum
+  48-hour bracket. Weather inputs are lagged by two calendar days.
+- Supervised CSV: 3,685 rows; SHA-256
+  `f6b907a4b64a4c7b48e25e817cae1e7dd08b5d4c48a83622fce593b4c82419ab`.
+- Raw TLE file SHA-256
+  `53b755502c60db25dcb323533d65c87dbd8f5fde461ac7f3d1d498a61b3480eb`.
+- Raw weather file SHA-256
+  `9840b8ab924e39679ddb5065b1eb52cbe626b1015e33ec1e6d343784514a5a8a`.
+- Experiment dataset fingerprint
+  `07f7c437053b726cd8cfd1d05096e0b598186e2e92256d84212dca69f15b11b6`.
+- Local JSON experiment record SHA-256
+  `d6abded2e4d6d4d17e9dd6a6c44c40b1f6fb2e6803040cd034a1250ba8bc057c`.
+
+The raw files, generated dataset, JSON run record, and best-epoch `.npz`
+artifacts are kept locally under Git-ignored `data/raw/` and `data/processed/`.
+The download manifest records the retrieval time, exact queries, per-satellite
+counts, file sizes, and raw digests.
+
+## Method
+
+Both feature sets used the same seeded satellite-held-out split and manually
+implemented NumPy MLP (32, 16 hidden units, ReLU; linear output; MSE; seed 42;
+learning rate 0.001; batch size 32; maximum 200 epochs; patience 20). Scalers
+were fitted on training rows only. The full set adds lagged F10.7 and Ap to the
+orbital features. Linear regression and zero-change persistence were evaluated
+on the same held-out rows. The split had 14 training satellites, 3 validation
+satellites, and 3 test satellites (NORAD 25544, 28376, and 39634); the test set
+contained 579 rows.
+
+| Feature set | Model | Test MAE (km) | Test RMSE (km) | Test R² |
+| --- | --- | ---: | ---: | ---: |
+| Orbital only | MLP | 0.2008 | 0.3988 | -1.2794 |
+| Orbital only | Linear regression | 0.0622 | 0.2641 | 0.0005 |
+| Orbital only | Persistence | 0.0780 | 0.2645 | -0.0023 |
+| Orbital + weather | MLP | 0.1473 | 0.3246 | -0.5099 |
+| Orbital + weather | Linear regression | 0.0622 | 0.2641 | 0.0007 |
+| Orbital + weather | Persistence | 0.0780 | 0.2645 | -0.0023 |
+
+Both MLP runs selected epoch 200. Adding space-weather features improved the
+MLP's error relative to its orbital-only version, but it remained worse than
+both baselines. The linear model was only marginally better than persistence,
+and all R² values were close to or below zero. These results provide no evidence
+that this MLP or these features generalize usefully on this cohort.
+
+## Limits and next experiments
+
+TLE mean elements are not precise instantaneous ground truth. Interpolated
+targets are retrospective labels derived from TLEs on both sides of the target
+epoch; an unobserved maneuver can make linear interpolation misleading. This
+small one-year cohort and its three-satellite test split do not establish
+generalization to other years or satellites. Do not use these weights for
+operational predictions.
+
+Before claiming predictive value, add maneuver/discontinuity review, run a
+chronological holdout on this cohort, test additional years and satellites, and
+compare feature sets using validation-selected configurations. Keep test data
+out of model selection.

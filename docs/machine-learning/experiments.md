@@ -19,3 +19,5 @@ result.save_json("artifacts/decay-table-2024-01-v1/experiment.json")
 ```
 
 The SHA-256 fingerprint identifies the exact feature, target, satellite, and timestamp contents supplied to the experiment. It is not a claim that upstream measurements are operationally available at prediction time; feature provenance and chronological evaluation remain necessary before interpreting results as forecasts.
+
+The first public historical cohort run is documented in [the 2024 ablation result](results/2024-cohort-ablation.md). Its MLP underperformed both simple baselines; no model from that experiment was activated.
