@@ -85,6 +85,11 @@ export function PredictionCenter() {
   const activeModels = useMemo(() => models.filter((model) => model.is_active && featureNames(model).length > 0), [models]);
   const selectedModel = activeModels.find((model) => model.public_id === selectedId) ?? activeModels[0] ?? null;
   const features = selectedModel ? featureNames(selectedModel) : [];
+  const previewFeatures = Object.fromEntries(features.map((feature) => {
+    const value = values[feature];
+    return [feature, value !== undefined && value.trim() !== "" && Number.isFinite(Number(value)) ? Number(value) : Number(DEMO_VALUES[feature] ?? 0)];
+  }));
+  const predictionMatchesInputs = Boolean(latest && features.every((feature) => latest.input_features[feature] === previewFeatures[feature]));
 
   useEffect(() => {
     if (!selectedModel) return setValues({});
@@ -145,10 +150,8 @@ export function PredictionCenter() {
           <button className="classroom-predict-button" type="submit" disabled={submitting}>{submitting ? "Calculando…" : "Calcular predicción"}</button>
         </form>
       </section>
-      {latest && <>
-        <section className="classroom-result" aria-live="polite"><span>CAMBIO ESTIMADO DEL SEMIEJE MAYOR</span><strong>{formatSigned(latest.estimate)} {latest.units}</strong><p>Horizonte: {latest.horizon_hours} horas · Resultado de demostración, no una medición orbital.</p></section>
-        <OrbitalTrajectory features={latest.input_features} deltaA={latest.estimate} horizonHours={latest.horizon_hours} />
-      </>}
+      {latest && predictionMatchesInputs && <section className="classroom-result" aria-live="polite"><span>CAMBIO ESTIMADO DEL SEMIEJE MAYOR</span><strong>{formatSigned(latest.estimate)} {latest.units}</strong><p>Horizonte: {latest.horizon_hours} horas · Resultado de demostración, no una medición orbital.</p></section>}
+      <OrbitalTrajectory features={previewFeatures} deltaA={predictionMatchesInputs ? latest?.estimate ?? null : null} horizonHours={selectedModel.horizon_hours}/>
       <section className="classroom-history"><div><h2>Últimas predicciones</h2></div>
         {history.length === 0 ? <p>Aún no has hecho una predicción.</p> : <ul>{history.slice(0, 5).map((item) => <li key={item.public_id}><strong>{formatSigned(item.estimate)} {item.units}</strong><span>{item.horizon_hours} h · {formatTime(item.created_at)}</span></li>)}</ul>}
       </section>
