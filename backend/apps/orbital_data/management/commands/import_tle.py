@@ -47,6 +47,11 @@ class Command(BaseCommand):
         parser.add_argument("input", type=Path, help="Path to the raw TLE text file.")
         parser.add_argument("--source", default="CelesTrak", help="Source label stored with each observation.")
         parser.add_argument("--source-reference", default="", help="URL or archive reference for this source file.")
+        parser.add_argument(
+            "--create-missing-satellites",
+            action="store_true",
+            help="Create payload catalog records from 3-line TLE names for unknown NORAD IDs.",
+        )
         parser.add_argument("--dry-run", action="store_true", help="Validate and report without writing observations.")
 
     def handle(self, *args, **options):
@@ -71,7 +76,9 @@ class Command(BaseCommand):
         except UnicodeDecodeError as exc:
             raise CommandError("TLE input must be an ASCII text file.") from exc
 
+        raw_lines = text.splitlines()
         parsed_rows = []
+        names_by_catalog_id = {}
         errors = []
         seen_input = set()
         counts = {"records": 0, "ready": 0, "imported": 0, "duplicates": 0, "unknown_satellites": 0, "malformed": 0}
@@ -88,6 +95,11 @@ class Command(BaseCommand):
                 errors.append(f"line {line_number}: {exc}")
                 continue
             key = (parsed["norad_catalog_id"], parsed["epoch"])
+            name_line = raw_lines[line_number - 2].strip() if line_number >= 2 else ""
+            if name_line.startswith(("1 ", "2 ")):
+                name_line = ""
+            if name_line:
+                names_by_catalog_id.setdefault(parsed["norad_catalog_id"], name_line[:128])
             if key in seen_input:
                 counts["duplicates"] += 1
                 continue
@@ -101,6 +113,33 @@ class Command(BaseCommand):
             satellite.norad_catalog_id: satellite
             for satellite in Satellite.objects.filter(norad_catalog_id__in=satellite_ids)
         }
+        missing_satellite_ids = satellite_ids - set(satellites)
+        counts["satellites_created"] = 0
+        if options["create_missing_satellites"]:
+            if options["dry_run"]:
+                counts["satellites_to_create"] = len(missing_satellite_ids)
+            else:
+                rows_by_catalog_id = {}
+                for key, line1, _line2, parsed in parsed_rows:
+                    rows_by_catalog_id.setdefault(key[0], (line1, parsed))
+                with transaction.atomic():
+                    for norad_id in sorted(missing_satellite_ids):
+                        line1, _parsed = rows_by_catalog_id[norad_id]
+                        designator = self.international_designator(line1)
+                        if designator and Satellite.objects.filter(
+                            international_designator__iexact=designator
+                        ).exists():
+                            designator = ""
+                        satellite, created = Satellite.objects.get_or_create(
+                            norad_catalog_id=norad_id,
+                            defaults={
+                                "name": names_by_catalog_id.get(norad_id, f"NORAD {norad_id}"),
+                                "international_designator": designator,
+                                "object_type": Satellite.ObjectType.PAYLOAD,
+                            },
+                        )
+                        satellites[norad_id] = satellite
+                        counts["satellites_created"] += int(created)
 
         import_rows = []
         existing = set(
@@ -112,6 +151,9 @@ class Command(BaseCommand):
         for key, line1, line2, parsed in parsed_rows:
             satellite = satellites.get(key[0])
             if satellite is None:
+                if options["create_missing_satellites"] and options["dry_run"]:
+                    counts["ready"] += 1
+                    continue
                 counts["unknown_satellites"] += 1
                 errors.append(f"NORAD {key[0]} at {key[1].isoformat()}: no satellite catalog entry; skipped.")
                 continue
@@ -158,3 +200,12 @@ class Command(BaseCommand):
         self.stdout.write(f"TLE {mode} complete: {summary}, sha256={digest}")
         for error in errors:
             self.stderr.write(self.style.WARNING(error))
+
+    @staticmethod
+    def international_designator(line1):
+        raw = line1[9:17].strip()
+        if len(raw) < 5 or not raw[:5].isdigit():
+            return ""
+        year = int(raw[:2])
+        year += 2000 if year < 57 else 1900
+        return f"{year:04d}-{int(raw[2:5]):03d}{raw[5:].strip()}"

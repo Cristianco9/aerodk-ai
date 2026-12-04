@@ -53,6 +53,11 @@ lineage records. It does not
 download remote data, update the satellite catalog, detect maneuvers or
 discontinuities, or align space weather.
 
+For an explicitly selected 3-line research cohort, `--create-missing-satellites`
+opts into creating payload catalog rows from each TLE's name and international
+designator. The default remains to report and skip unknown NORAD IDs. Review the
+dry-run report before using this option for a new catalog.
+
 ```sh
 docker compose exec backend python manage.py import_tle /data/catalog.tle \
   --source CelesTrak \

@@ -152,3 +152,31 @@ class TLEImportCommandTests(TestCase):
         self.assertIn("unknown_satellites=1, malformed=1", output.getvalue())
         self.assertIn("no satellite catalog entry", errors.getvalue())
         self.assertEqual(TLEObservation.objects.count(), 0)
+
+    def test_opt_in_catalog_creation_uses_three_line_names_and_designators(self):
+        unknown1 = "1 25545" + self.line1[7:]
+        unknown2 = "2 25545" + self.line2[7:]
+        unknown1 = unknown1[:68] + tle_checksum(unknown1)
+        unknown2 = unknown2[:68] + tle_checksum(unknown2)
+        self.path.write_text(f"Research CubeSat\n{unknown1}\n{unknown2}\n", encoding="ascii")
+
+        output = self.run_import("--create-missing-satellites")
+
+        self.assertIn("satellites_created=1", output)
+        satellite = Satellite.objects.get(norad_catalog_id=25545)
+        self.assertEqual(satellite.name, "Research CubeSat")
+        self.assertEqual(satellite.international_designator, "1998-067A")
+        self.assertEqual(TLEObservation.objects.get().satellite, satellite)
+
+    def test_dry_run_reports_catalog_creation_without_persisting(self):
+        unknown1 = "1 25545" + self.line1[7:]
+        unknown2 = "2 25545" + self.line2[7:]
+        unknown1 = unknown1[:68] + tle_checksum(unknown1)
+        unknown2 = unknown2[:68] + tle_checksum(unknown2)
+        self.path.write_text(f"Research CubeSat\n{unknown1}\n{unknown2}\n", encoding="ascii")
+
+        output = self.run_import("--create-missing-satellites", "--dry-run")
+
+        self.assertIn("satellites_to_create=1", output)
+        self.assertEqual(Satellite.objects.filter(norad_catalog_id=25545).count(), 0)
+        self.assertEqual(TLEObservation.objects.count(), 0)

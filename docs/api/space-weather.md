@@ -34,19 +34,19 @@ The list accepts `date_after` and `date_before` filters in `YYYY-MM-DD` format.
 
 ## Import a CelesTrak CSV file
 
-Download the CSV from [CelesTrak Space Weather Data](https://celestrak.org/SpaceData/)
+Download the five-year CSV from [CelesTrak Space Weather Data](https://celestrak.org/SpaceData/SW-Last5Years.csv)
 and mount the original file into the backend container. Its documented CSV format
 includes `DATE`, `AP_AVG`, `F10.7_OBS`, and `F10.7_DATA_TYPE`. Use a dry run to
 review the file digest and import counts before writing records:
 
 ```sh
-docker compose exec backend python manage.py import_space_weather /data/SW-All.csv \
+docker compose exec backend python manage.py import_space_weather /data/SW-Last5Years.csv \
   --from-date 2020-01-01 \
   --dry-run
 ```
 
 Omit `--dry-run` after reviewing the report. The command defaults to the source
-label `CelesTrak SW CSV` and a source reference to `SW-All.csv`; override either
+label `CelesTrak SW CSV` and a source reference to `SW-Last5Years.csv`; override either
 when using an archive or alternate source. A rerun skips dates already stored for
 that source and never overwrites historical values. The printed SHA-256 digest is
 for a separate provenance log; preserve the raw file and its digest with the

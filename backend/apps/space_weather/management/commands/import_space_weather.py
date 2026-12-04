@@ -26,7 +26,7 @@ class Command(BaseCommand):
         parser.add_argument("--source", default="CelesTrak SW CSV", help="Source label stored with each row.")
         parser.add_argument(
             "--source-reference",
-            default="https://celestrak.org/SpaceData/SW-All.csv",
+            default="https://celestrak.org/SpaceData/SW-Last5Years.csv",
             help="URL or archive reference for the source file.",
         )
         parser.add_argument("--from-date", help="Include rows on or after YYYY-MM-DD.")

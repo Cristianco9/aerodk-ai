@@ -24,4 +24,6 @@ frontend/out/
 
 # Local backups and logs
 backups/
+data/raw/
+data/processed/
 *.log
