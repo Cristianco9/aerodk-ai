@@ -2,6 +2,7 @@
 
 from .dataset import DataPreparationError, REQUIRED_COLUMNS, SupervisedTable, load_dataset_csv
 from .feature_engineering import (
+    MAX_TARGET_INTERPOLATION_GAP_HOURS,
     DailyWeatherRecord,
     DatasetBuildResult,
     OrbitalRecord,
@@ -20,6 +21,7 @@ from .preprocessing import (
 )
 
 __all__ = [
+    "MAX_TARGET_INTERPOLATION_GAP_HOURS",
     "DataPreparationError",
     "DailyWeatherRecord",
     "DatasetBuildResult",

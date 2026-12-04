@@ -42,6 +42,7 @@ class FeatureEngineeringTests(unittest.TestCase):
         self.assertEqual(result.counts, {
             "observations": 3,
             "built": 1,
+            "interpolated_targets": 0,
             "missing_weather": 2,
             "missing_target_tle": 0,
         })
@@ -54,18 +55,33 @@ class FeatureEngineeringTests(unittest.TestCase):
         self.assertAlmostEqual(row["historical_mean_motion_delta_rev_per_day"], -0.01)
         self.assertEqual(row["hours_since_previous_tle"], 24)
 
-    def test_weather_is_required_at_two_day_lag_and_future_tle_must_match_horizon(self):
+    def test_weather_is_required_at_two_day_lag_and_sparse_target_gaps_are_excluded(self):
         missing = build_supervised_rows(self.records, [])
         self.assertEqual(missing.counts["built"], 0)
         self.assertEqual(missing.counts["missing_weather"], 3)
 
-        shifted = [
+        sparse = [
             *self.records[:2],
-            orbital(self.start + timedelta(hours=24, minutes=2), 6798, 15.49),
+            orbital(self.start + timedelta(hours=80), 6798, 15.49),
         ]
-        no_target = build_supervised_rows(shifted, self.weather)
+        no_target = build_supervised_rows(sparse, self.weather)
         self.assertEqual(no_target.counts["built"], 0)
         self.assertEqual(no_target.counts["missing_target_tle"], 1)
+
+    def test_interpolates_target_at_exact_horizon_inside_bounded_gap(self):
+        irregular = [
+            orbital(self.start - timedelta(hours=24), 6800, 15.51),
+            orbital(self.start, 6799, 15.50),
+            orbital(self.start + timedelta(hours=18), 6798.5, 15.495),
+            orbital(self.start + timedelta(hours=42), 6796.5, 15.485),
+        ]
+
+        result = build_supervised_rows(irregular, self.weather)
+
+        row = result.rows[0]
+        self.assertEqual(result.counts["interpolated_targets"], 1)
+        self.assertEqual(row["target_epoch"], "2025-03-04T12:00:00Z")
+        self.assertAlmostEqual(row["delta_a_km"], -1.0)
 
     def test_rejects_duplicate_epochs_weather_days_and_unsupported_horizons(self):
         with self.assertRaisesRegex(DataPreparationError, "Duplicate satellite TLE"):

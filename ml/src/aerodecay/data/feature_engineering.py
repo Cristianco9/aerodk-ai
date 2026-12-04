@@ -8,6 +8,7 @@ import math
 from .dataset import DataPreparationError, REQUIRED_COLUMNS, SUPPORTED_HORIZONS_HOURS
 
 WEATHER_LAG_DAYS = 2
+MAX_TARGET_INTERPOLATION_GAP_HOURS = 48
 
 
 @dataclass(frozen=True)
@@ -58,17 +59,24 @@ def build_supervised_rows(
     weather_records: list[DailyWeatherRecord],
     horizon_hours: int = 24,
     target_tolerance_seconds: int = 60,
+    max_interpolation_gap_hours: int = MAX_TARGET_INTERPOLATION_GAP_HOURS,
 ) -> DatasetBuildResult:
-    """Join exact future TLE horizons with weather available before observation.
+    """Join fixed-horizon targets and lagged weather without extrapolating.
 
     Daily weather is lagged by two UTC calendar days. This conservative policy
     avoids using a full-day Ap average or a late-day solar flux reading as if it
-    were available when the day's TLE observation was made.
+    were available when the day's TLE observation was made. If no TLE falls
+    within `target_tolerance_seconds` of the target time, linearly interpolate
+    semi-major axis only between bracketing TLEs no more than
+    `max_interpolation_gap_hours` apart. The output target epoch remains the
+    requested horizon; sparse intervals are excluded rather than extrapolated.
     """
     if horizon_hours not in SUPPORTED_HORIZONS_HOURS:
         raise DataPreparationError(f"horizon_hours must be one of {SUPPORTED_HORIZONS_HOURS}.")
     if not 0 <= target_tolerance_seconds <= 60:
         raise DataPreparationError("target_tolerance_seconds must be between 0 and 60.")
+    if not isinstance(max_interpolation_gap_hours, int) or not 1 <= max_interpolation_gap_hours <= 168:
+        raise DataPreparationError("max_interpolation_gap_hours must be between 1 and 168.")
 
     weather_by_date = {}
     for weather in weather_records:
@@ -114,11 +122,13 @@ def build_supervised_rows(
     counts = {
         "observations": 0,
         "built": 0,
+        "interpolated_targets": 0,
         "missing_weather": 0,
         "missing_target_tle": 0,
     }
     rows = []
     tolerance = timedelta(seconds=target_tolerance_seconds)
+    max_interpolation_gap = timedelta(hours=max_interpolation_gap_hours)
     for norad_id, records in grouped.items():
         records.sort(key=lambda item: item[0])
         epochs = [item[0] for item in records]
@@ -134,17 +144,31 @@ def build_supervised_rows(
 
             target_expected = epoch + timedelta(hours=horizon_hours)
             insertion = bisect_left(epochs, target_expected)
-            candidates = [
-                epochs[pos]
-                for pos in (insertion - 1, insertion)
+            nearby_indices = [
+                pos for pos in (insertion - 1, insertion)
                 if 0 <= pos < len(epochs) and epochs[pos] > epoch
             ]
-            candidates = [item for item in candidates if abs(item - target_expected) <= tolerance]
-            if not candidates:
-                counts["missing_target_tle"] += 1
-                continue
-            target_epoch = min(candidates, key=lambda item: (abs(item - target_expected), item))
-            target = records[bisect_left(epochs, target_epoch)][1]
+            candidates = [pos for pos in nearby_indices if abs(epochs[pos] - target_expected) <= tolerance]
+            if candidates:
+                target_index = min(candidates, key=lambda pos: (abs(epochs[pos] - target_expected), epochs[pos]))
+                target_epoch = epochs[target_index]
+                target_semi_major_axis = records[target_index][1].semi_major_axis_km
+            else:
+                left_index, right_index = insertion - 1, insertion
+                if left_index < 0 or right_index >= len(epochs):
+                    counts["missing_target_tle"] += 1
+                    continue
+                left_epoch, right_epoch = epochs[left_index], epochs[right_index]
+                interval = right_epoch - left_epoch
+                if left_epoch < epoch or not left_epoch < target_expected < right_epoch or interval > max_interpolation_gap:
+                    counts["missing_target_tle"] += 1
+                    continue
+                fraction = (target_expected - left_epoch).total_seconds() / interval.total_seconds()
+                left_axis = records[left_index][1].semi_major_axis_km
+                right_axis = records[right_index][1].semi_major_axis_km
+                target_semi_major_axis = left_axis + fraction * (right_axis - left_axis)
+                target_epoch = target_expected
+                counts["interpolated_targets"] += 1
             hours_since_previous = (epoch - previous_epoch).total_seconds() / 3600
             f107, ap = weather
             row = {
@@ -163,7 +187,7 @@ def build_supervised_rows(
                     current.mean_motion_rev_per_day - previous.mean_motion_rev_per_day
                 ),
                 "hours_since_previous_tle": hours_since_previous,
-                "delta_a_km": target.semi_major_axis_km - current.semi_major_axis_km,
+                "delta_a_km": target_semi_major_axis - current.semi_major_axis_km,
             }
             if tuple(row) != REQUIRED_COLUMNS:
                 raise DataPreparationError("Generated row does not match the supervised CSV schema.")

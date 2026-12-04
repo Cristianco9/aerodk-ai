@@ -23,6 +23,7 @@ class Command(BaseCommand):
     def add_arguments(self, parser):
         parser.add_argument("output", type=Path, help="Destination CSV file path inside the backend container.")
         parser.add_argument("--horizon-hours", type=int, choices=(24, 72, 168), default=24)
+        parser.add_argument("--max-target-interpolation-gap-hours", type=int, default=48)
         parser.add_argument("--weather-source", default="CelesTrak SW CSV")
 
     def handle(self, *args, **options):
@@ -47,7 +48,12 @@ class Command(BaseCommand):
             for record in DailySpaceWeather.objects.filter(source=options["weather_source"])
         ]
         try:
-            result = build_supervised_rows(orbitals, weather, horizon_hours=options["horizon_hours"])
+            result = build_supervised_rows(
+                orbitals,
+                weather,
+                horizon_hours=options["horizon_hours"],
+                max_interpolation_gap_hours=options["max_target_interpolation_gap_hours"],
+            )
         except DataPreparationError as exc:
             raise CommandError(str(exc)) from exc
 
