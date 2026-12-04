@@ -118,8 +118,8 @@ def validate_dataset_csv(content: bytes, max_rows: int) -> dict:
                 raise DatasetValidationError(f"Row {row_number}: mean motion and prior TLE interval must be positive.")
             if values["f107_sfu"] <= 0 or not 0 <= values["ap_index"] <= 400:
                 raise DatasetValidationError(f"Row {row_number}: F10.7 or Ap value is outside its valid range.")
-            if not values["ap_index"].is_integer():
-                raise DatasetValidationError(f"Row {row_number}: ap_index must be an integer.")
+            if round(values["ap_index"], 1) != values["ap_index"]:
+                raise DatasetValidationError(f"Row {row_number}: ap_index must have at most one decimal place.")
             row_count += 1
     except csv.Error as exc:
         raise DatasetValidationError("CSV contains malformed quoting or row structure.") from exc

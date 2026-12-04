@@ -1,6 +1,13 @@
 """Loading, splitting, and preprocessing of AeroDecay supervised data."""
 
-from .dataset import DataPreparationError, SupervisedTable, load_dataset_csv
+from .dataset import DataPreparationError, REQUIRED_COLUMNS, SupervisedTable, load_dataset_csv
+from .feature_engineering import (
+    DailyWeatherRecord,
+    DatasetBuildResult,
+    OrbitalRecord,
+    WEATHER_LAG_DAYS,
+    build_supervised_rows,
+)
 from .preprocessing import (
     FEATURE_COLUMNS,
     ORBITAL_FEATURE_COLUMNS,
@@ -12,11 +19,17 @@ from .preprocessing import (
 
 __all__ = [
     "DataPreparationError",
+    "DailyWeatherRecord",
+    "DatasetBuildResult",
     "FEATURE_COLUMNS",
     "FeatureScaler",
     "ORBITAL_FEATURE_COLUMNS",
+    "OrbitalRecord",
     "PreparedDataset",
+    "REQUIRED_COLUMNS",
     "SupervisedTable",
+    "WEATHER_LAG_DAYS",
+    "build_supervised_rows",
     "load_dataset_csv",
     "prepare_dataset",
     "split_by_satellite",

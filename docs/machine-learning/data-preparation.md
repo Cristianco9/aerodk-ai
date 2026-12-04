@@ -46,3 +46,30 @@ experiment = prepare_dataset(table, seed=42, feature_set="full")
 Training and validation datasets use the same training-fitted scaler. Keep the
 returned scaler parameters with the model artifact and apply them unchanged during
 inference.
+
+## Building rows from stored observations
+
+The independent `aerodecay.data.build_supervised_rows()` function joins each
+satellite's chronologically adjacent TLE records with an exact 24-, 72-, or
+168-hour future TLE. Targets outside a one-minute tolerance are skipped. Daily
+space weather is selected from two UTC calendar days before the observation date;
+this conservative lag avoids treating full-day Ap averages or late-day F10.7
+measurements as available at the TLE epoch. Missing weather and target epochs are
+counted and excluded, never filled by interpolation.
+
+In the Compose environment, mount a host output directory so the generated file is
+available outside the container:
+
+```sh
+mkdir -p data/processed
+docker compose run --rm -v "$PWD/data/processed:/output" backend \
+  python manage.py build_training_csv /output/aerodecay-24h.csv \
+  --horizon-hours 24 \
+  --weather-source "CelesTrak SW CSV"
+```
+
+Review the counts and output SHA-256, then validate the CSV through the dataset
+upload/API before training. The command does not fetch source data, infer missing
+values, detect maneuvers, or assert that a dataset is scientifically representative.
+Preserve input file digests, source labels, and selection configuration with the
+experiment.

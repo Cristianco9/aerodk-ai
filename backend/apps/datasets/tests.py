@@ -81,10 +81,10 @@ class DatasetApiTests(TestCase):
         bad_schema = self.upload(client, b"name,altitude\nISS,420\n")
         non_finite = dataset_csv().replace(b"420,0.0005", b"nan,0.0005")
         bad_number = self.upload(client, non_finite)
-        non_integer_ap = self.upload(client, dataset_csv().replace(b",12,0.001", b",12.5,0.001"))
+        excess_precision_ap = self.upload(client, dataset_csv().replace(b",12,0.001", b",12.55,0.001"))
         self.assertEqual(bad_schema.status_code, 400)
         self.assertEqual(bad_number.status_code, 400)
-        self.assertEqual(non_integer_ap.status_code, 400)
+        self.assertEqual(excess_precision_ap.status_code, 400)
         self.assertEqual(Dataset.objects.count(), 0)
 
     def test_upload_rejects_unsupported_extension_and_oversized_file(self):
@@ -111,3 +111,10 @@ class DatasetApiTests(TestCase):
         writer.writerow([25545, "2025-01-01T00:00:00Z", "2025-01-04T00:00:00Z", 420, .0005, 51.6, 20, 15.5, -.00003, 145.2, 12, .001, 72, -.12])
         mixed = self.upload(client, output.getvalue().encode())
         self.assertEqual(mixed.status_code, 400)
+
+    def test_fractional_ap_average_is_accepted_in_prepared_dataset_csv(self):
+        client = APIClient()
+        client.force_authenticate(self.owner)
+        decimal_ap_csv = dataset_csv().replace(b",12,0.001", b",12.3,0.001")
+        response = self.upload(client, decimal_ap_csv)
+        self.assertEqual(response.status_code, 201, response.data)

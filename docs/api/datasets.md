@@ -41,7 +41,7 @@ hours after the observation within one minute of tolerance. All rows in one data
 must use the same horizon and cannot repeat a satellite and observation epoch.
 Numeric values must be finite; altitude, mean motion, prior-TLE interval, and F10.7
 must be positive; eccentricity must be in `[0, 1)`; inclination in `[0, 180]`; RAAN
-in `[0, 360]`; and Ap in `[0, 400]`.
+in `[0, 360]`; and Ap in `[0, 400]` with at most one fractional digit.
 
 The API calculates SHA-256, row count, and horizon during validation. It stores the
 file under a generated UUID path in private storage and never returns the storage

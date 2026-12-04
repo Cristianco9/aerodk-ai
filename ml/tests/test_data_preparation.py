@@ -53,6 +53,11 @@ class DatasetLoaderTests(unittest.TestCase):
         self.assertNotIn("delta_a_km", table.feature_names)
         self.assertEqual(table.observation_epochs[0].tzinfo is not None, True)
 
+    def test_loader_preserves_fractional_ap_average(self):
+        rows = [[10001, "2025-01-01T00:00:00Z", "2025-01-02T00:00:00Z", 420, .001, 51, 20, 15, 0, 140, 8.3, .001, 24, -.1]]
+        table = load_dataset_csv(StringIO(make_csv(rows)))
+        self.assertEqual(table.features[0, FEATURE_COLUMNS.index("ap_index")], 8.3)
+
     def test_loader_rejects_timezone_missing_or_future_target(self):
         rows = [[10001, "2025-01-01T00:00:00", "2025-01-02T00:00:00Z", 420, .001, 51, 20, 15, 0, 140, 8, .001, 24, -.1]]
         with self.assertRaises(DataPreparationError):

@@ -134,7 +134,7 @@ def load_dataset_csv(source: str | Path | IO[str], max_rows: int = 50_000) -> Su
                 raise DataPreparationError(f"Row {row_number}: inclination or RAAN is outside its valid range.")
             if features[4] <= 0 or features[9] <= 0:
                 raise DataPreparationError(f"Row {row_number}: mean motion and prior TLE interval must be positive.")
-            if features[6] <= 0 or not features[7].is_integer() or not 0 <= features[7] <= 400:
+            if features[6] <= 0 or round(features[7], 1) != features[7] or not 0 <= features[7] <= 400:
                 raise DataPreparationError(f"Row {row_number}: F10.7 or Ap value is outside its valid range.")
 
             satellite_ids.append(satellite_id)
