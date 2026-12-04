@@ -17,6 +17,7 @@ from aerodecay.experiments.ablation import dataset_fingerprint
 from aerodecay.neural_network import MLPRegressor, MLPTrainer
 from apps.audit.services import record_event
 from apps.predictions.models import ModelVersion
+from apps.predictions.services import activate_model_version
 from apps.users.models import User
 from .models import TrainingJob
 
@@ -123,6 +124,8 @@ def run_training_job(self, job_id: int) -> dict:
                     test_metrics=_clean_metrics(test_report.metrics),
                     artifact=artifact,
                 )
+                if current.configuration.get("activate_on_success") is True:
+                    activate_model_version(model_version)
                 current.model_version = model_version
                 current.status = TrainingJob.Status.SUCCEEDED
                 current.finished_at = timezone.now()

@@ -5,6 +5,8 @@ from io import StringIO
 from unittest.mock import patch
 
 from django.core.files.base import ContentFile
+from django.core.management import call_command
+from django.core.management.base import CommandError
 from django.test import TestCase, override_settings
 from rest_framework.test import APIClient
 
@@ -162,6 +164,41 @@ class TrainingJobApiTests(TestCase):
         self.assertEqual(TrainingJob.objects.count(), 3)
 
 
+class ClassroomDemoCommandTests(TestCase):
+    def setUp(self):
+        self.media = tempfile.TemporaryDirectory()
+        override = override_settings(MEDIA_ROOT=self.media.name)
+        override.enable()
+        self.addCleanup(override.disable)
+        self.addCleanup(self.media.cleanup)
+        self.owner = User.objects.create_superuser(
+            username="classroom-admin", email="classroom-admin@example.test", password="test-password"
+        )
+
+    def test_command_creates_synthetic_data_and_queues_once_without_manual_upload(self):
+        with patch("apps.training.tasks.run_training_job.apply_async") as dispatch:
+            with self.captureOnCommitCallbacks(execute=True):
+                call_command("start_classroom_demo", username=self.owner.username, stdout=StringIO())
+            dataset = Dataset.objects.get(owner=self.owner, name="AeroDK Classroom Demo")
+            job = TrainingJob.objects.get(owner=self.owner, name="AeroDK Classroom Demo")
+            self.assertEqual(dataset.row_count, 360)
+            self.assertEqual(dataset.horizon_hours, 24)
+            self.assertEqual(dataset.source, "Synthetic classroom demo")
+            self.assertTrue(dataset.uploaded_file.name.endswith("/dataset.csv"))
+            self.assertEqual(job.status, TrainingJob.Status.QUEUED)
+            self.assertTrue(job.configuration["activate_on_success"])
+            self.assertTrue(job.configuration["classroom_demo"])
+            dispatch.assert_called_once()
+
+            call_command("start_classroom_demo", username=self.owner.username, stdout=StringIO())
+            self.assertEqual(TrainingJob.objects.filter(owner=self.owner).count(), 1)
+
+    def test_command_requires_administrator_account(self):
+        User.objects.create_user(username="classroom-regular", password="test-password")
+        with self.assertRaisesRegex(CommandError, "administrator account"):
+            call_command("start_classroom_demo", username="classroom-regular", stdout=StringIO())
+
+
 class TrainingWorkerTests(TestCase):
     def setUp(self):
         self.media = tempfile.TemporaryDirectory()
@@ -205,7 +242,7 @@ class TrainingWorkerTests(TestCase):
             dataset=dataset,
             name="worker-model",
             feature_set="orbital_only",
-            configuration={"seed": 2, "epochs": 2, "batch_size": 8, "patience": 2, "learning_rate": 0.001},
+            configuration={"seed": 2, "epochs": 2, "batch_size": 8, "patience": 2, "learning_rate": 0.001, "activate_on_success": True},
             task_id="00000000-0000-0000-0000-000000000004",
         )
 
@@ -217,6 +254,7 @@ class TrainingWorkerTests(TestCase):
         model_version = job.model_version
         self.assertEqual(model_version.dataset_id, dataset.pk)
         self.assertEqual(model_version.feature_set, "orbital_only")
+        self.assertTrue(model_version.is_active)
         self.assertEqual(len(model_version.dataset_fingerprint), 64)
         self.assertTrue(model_version.artifact.name.endswith("/weights.npz"))
         self.assertTrue(model_version.artifact_sha256)
