@@ -250,6 +250,8 @@ class TrainingWorkerTests(TestCase):
         job.refresh_from_db()
         self.assertEqual(result["status"], TrainingJob.Status.SUCCEEDED)
         self.assertEqual(job.status, TrainingJob.Status.SUCCEEDED)
+        self.assertEqual(len(job.epoch_history), 2)
+        self.assertEqual(job.epoch_history[-1]["epoch"], 2)
         self.assertIsNotNone(job.model_version_id)
         model_version = job.model_version
         self.assertEqual(model_version.dataset_id, dataset.pk)
