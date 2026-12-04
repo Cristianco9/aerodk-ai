@@ -657,6 +657,22 @@ button, input, select, textarea { font-size: max(16px, 1em); }
 .training-kpi > strong { color: #f3f6f4; font-size: clamp(21px, 2.5vw, 28px); font-variant-numeric: tabular-nums; }
 .training-kpi > small { color: #91a7af; font-size: 14px; line-height: 1.35; }
 .training-run-details { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 13px; }
+.training-network-card { min-width: 0; padding: clamp(16px, 2.5vw, 24px); border: 1px solid #354b5a; border-radius: 12px; background: #0d1b27; }
+.training-network-card header span { color: #a9d56a; font: 700 15px ui-monospace, monospace; letter-spacing: .08em; }
+.training-network-card h3 { margin: 8px 0; color: #f3f6f4; font-size: 23px; }
+.training-network-card header p { margin: 0; color: #b2c0c5; font-size: 16px; }
+.training-network-scroll { overflow-x: auto; margin-top: 12px; }
+.training-network-scroll svg { display: block; width: 100%; min-width: 720px; height: auto; }
+.network-layer-title { fill: #d8e5e5; font: 700 14px ui-monospace, monospace; }
+.network-connection { stroke: #5d8290; stroke-width: .8; opacity: .18; }
+.network-neuron { stroke: #d9f2ee; stroke-width: 1.4; }
+.network-neuron-input { fill: #49c7df; }.network-neuron-hidden { fill: #b99be9; }.network-neuron-output { fill: #c4ef70; }
+.network-activation { fill: #a8bbc0; font: 13px ui-monospace, monospace; }
+.network-feature-list { margin-top: 10px; padding-top: 14px; border-top: 1px solid #304353; }
+.network-feature-list > strong { color: #e7efed; font-size: 15px; }
+.network-feature-list ul { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 0; padding: 0; list-style: none; }
+.network-feature-list li { display: inline-flex; align-items: center; gap: 7px; padding: 6px 9px; border: 1px solid #344c5b; border-radius: 7px; color: #cbd8d9; background: #132634; font-size: 13px; }
+.network-feature-list li span { color: #61d2e4; font: 700 12px ui-monospace, monospace; }
 .training-detail-card { min-width: 0; padding: 17px; border: 1px solid #304454; border-radius: 11px; background: #101f2c; }
 .training-detail-card h3 { margin: 0 0 12px; color: #f0f5f2; font-size: 19px; }
 .training-detail-card dl { display: grid; gap: 9px; margin: 0; }

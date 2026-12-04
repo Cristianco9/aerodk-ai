@@ -36,6 +36,7 @@ type ModelVersion = {
   training_metrics: RegressionMetrics;
   validation_metrics: RegressionMetrics;
   test_metrics: RegressionMetrics;
+  preprocessing: { feature_names?: unknown };
 };
 type ChartMode = "loss" | "duration" | "gradient" | "gap";
 const ACTIVE: JobStatus[] = ["QUEUED", "RUNNING", "CANCEL_REQUESTED"];
@@ -53,7 +54,6 @@ export function ModelLab() {
   const [models, setModels] = useState<ModelVersion[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
-  const [showCharts, setShowCharts] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const refresh = useCallback(async (signal?: AbortSignal) => {
@@ -84,7 +84,6 @@ export function ModelLab() {
   }, [refresh]);
 
   const latestJob = jobs[0] ?? null;
-  useEffect(() => { setShowCharts(false); }, [latestJob?.public_id]);
   const model = useMemo(
     () => latestJob?.model_version_id ? models.find((item) => item.id === latestJob.model_version_id) ?? null : null,
     [latestJob, models],
@@ -104,9 +103,15 @@ export function ModelLab() {
   const currentEpoch = history[history.length - 1];
   const batchesPerEpoch = currentEpoch?.batch_count ?? Math.ceil((model?.training_metrics.sample_count ?? 0) / (latestJob?.configuration.batch_size ?? 32));
   const samplesPerSecond = meanEpochSeconds > 0 && currentEpoch ? (model?.training_metrics.sample_count ?? 0) / meanEpochSeconds : 0;
+  const defaultInputSize = latestJob?.feature_set === "orbital_only" ? 8 : 10;
   const layerSizes = model?.architecture.input_size
     ? [model.architecture.input_size, ...(model.architecture.hidden_sizes ?? []), model.architecture.output_size ?? 1]
-    : [];
+    : latestJob ? [defaultInputSize, 32, 16, 1] : [];
+  const featureNames = Array.isArray(model?.preprocessing.feature_names)
+    ? model.preprocessing.feature_names.filter((name): name is string => typeof name === "string")
+    : latestJob?.feature_set === "orbital_only"
+      ? ["altitude_km", "eccentricity", "inclination_deg", "raan_deg", "mean_motion_rev_per_day", "bstar", "historical_mean_motion_delta_rev_per_day", "hours_since_previous_tle"]
+      : ["altitude_km", "eccentricity", "inclination_deg", "raan_deg", "mean_motion_rev_per_day", "bstar", "f107_sfu", "ap_index", "historical_mean_motion_delta_rev_per_day", "hours_since_previous_tle"];
   const parameterCount = layerSizes.length > 1
     ? layerSizes.slice(0, -1).reduce((sum, size, index) => sum + (size + 1) * layerSizes[index + 1], 0)
     : null;
@@ -123,13 +128,12 @@ export function ModelLab() {
         <p>{latestJob.status === "SUCCEEDED" ? "El modelo quedó activado para probar una predicción." : isActive ? "Esta pantalla se actualiza mientras el modelo aprende." : latestJob.error_message || "Puedes volver a esta pantalla para consultar el resultado."}</p>
         <div className="classroom-progress" aria-label={`Épocas completadas: ${history.length} de ${epochs}`}><span className={isActive ? "progress-active" : latestJob.status === "SUCCEEDED" ? "progress-done" : ""} style={{ width: `${progress}%` }} /></div>
         {epochs > 0 && <p className="classroom-epoch-count">Épocas: <strong>{history.length} / {epochs}</strong> · Época actual: <strong>{currentEpoch?.epoch ?? 0}</strong> · Registros: <strong>{latestJob.dataset_rows}</strong></p>}
-        {history.length > 0 && <button className="classroom-chart-toggle" type="button" aria-expanded={showCharts} onClick={() => setShowCharts((visible) => !visible)}>{showCharts ? "Ocultar análisis detallado" : "Abrir análisis detallado del entrenamiento"}</button>}
         {latestJob.status === "SUCCEEDED" && model?.is_active && <Link className="classroom-primary-link" href="/predictions">Ir a Predicción</Link>}
         {latestJob.status === "SUCCEEDED" && !model?.is_active && <p className="classroom-warning">El entrenamiento terminó, pero no hay un modelo activo todavía. Ejecuta de nuevo el comando de demo.</p>}
         {latestJob.status === "FAILED" && <p className="classroom-warning">Revisa que el servicio de entrenamiento esté encendido: <code>docker compose ps</code></p>}
         <p className="classroom-time">Inicio: {latestJob.started_at ? formatTime(latestJob.started_at) : "En espera"} · Última actualización: {formatTime(latestJob.created_at)}</p>
       </section>
-      {showCharts && <section className="training-observatory" aria-label="Análisis completo del entrenamiento">
+      <section className="training-observatory" aria-label="Análisis completo del entrenamiento">
         <header className="training-observatory-header"><div><span>OBSERVATORIO DE ENTRENAMIENTO</span><h2>Qué ocurrió durante el aprendizaje</h2><p>Explora las curvas, selecciona una época y revisa los datos que describen la ejecución.</p></div><span className="training-live-badge">{isActive ? "● EN VIVO" : "● EJECUCIÓN COMPLETADA"}</span></header>
         <div className="training-kpi-grid">
           <TrainingKpi label="Tiempo total" value={formatDuration(totalSeconds)} detail={isActive ? "Tiempo registrado por época" : "Desde inicio hasta finalización"}/>
@@ -163,6 +167,7 @@ export function ModelLab() {
             <DetailRow label="Política de parada" value={latestJob.status === "SUCCEEDED" && history.length < epochs ? "Early stopping" : "Límite de épocas / ejecución"}/>
           </dl></div>
         </div>
+        {layerSizes.length > 1 && <NetworkArchitecture layerSizes={layerSizes} featureNames={featureNames}/>}
         <EpochExplorer history={history} bestEpoch={bestEpoch?.epoch ?? null} isActive={isActive}/>
         {model && <EvaluationPanel model={model}/>}
         <section className="training-glossary"><h3>Cómo leer estas gráficas</h3><div>
@@ -171,7 +176,7 @@ export function ModelLab() {
           <p><strong>Norma del gradiente:</strong> tamaño agregado de las derivadas usadas para ajustar los pesos. Si crece mucho, las actualizaciones pueden ser inestables.</p>
           <p><strong>MAE / RMSE:</strong> errores absolutos y cuadráticos en kilómetros; RMSE penaliza más los errores grandes. <strong>R²</strong> compara el modelo con predecir el promedio; puede ser negativo si rinde peor que esa referencia.</p>
         </div></section>
-      </section>}
+      </section>
     </>}
     <p className="classroom-note">Los datos son sintéticos para una demostración de software. Las métricas no representan desempeño orbital real.</p>
   </div>;
@@ -182,6 +187,28 @@ function TrainingKpi({ label, value, detail }: { label: string; value: string; d
 }
 function DetailRow({ label, value }: { label: string; value: string }) {
   return <div><dt>{label}</dt><dd>{value}</dd></div>;
+}
+
+function NetworkArchitecture({ layerSizes, featureNames }: { layerSizes: number[]; featureNames: string[] }) {
+  const width = 1080, top = 58, bottom = 42, columnX = layerSizes.map((_, index) => 72 + index * (width - 144) / Math.max(1, layerSizes.length - 1));
+  const height = Math.max(330, Math.max(...layerSizes) * 17 + top + bottom);
+  const positions = layerSizes.map((size, layer) => Array.from({ length: size }, (_, index) => ({
+    x: columnX[layer], y: top + (height - top - bottom) * (index + .5) / size,
+  })));
+  const labels = layerSizes.map((_, index) => index === 0 ? "ENTRADA" : index === layerSizes.length - 1 ? "SALIDA" : `OCULTA ${index}`);
+  return <section className="training-network-card" aria-label="Diagrama completo de la red neuronal">
+    <header><div><span>MAPA DE LA RED</span><h3>De las variables de entrada a la predicción</h3><p>Se muestran todas las neuronas y las conexiones entre capas consecutivas.</p></div></header>
+    <div className="training-network-scroll"><svg viewBox={`0 0 ${width} ${height}`} role="img" aria-label={`Red neuronal totalmente conectada con capas ${layerSizes.join(", ")}`}>
+      {layerSizes.map((size, index) => <text key={`title-${index}`} x={columnX[index]} y="26" textAnchor="middle" className="network-layer-title">{labels[index]} · {size}</text>)}
+      {positions.slice(0, -1).map((nodes, layer) => nodes.flatMap((source, sourceIndex) => positions[layer + 1].map((target, targetIndex) =>
+        <line key={`${layer}-${sourceIndex}-${targetIndex}`} x1={source.x + 7} y1={source.y} x2={target.x - 7} y2={target.y} className="network-connection"/>,
+      )))}
+      {positions.map((nodes, layer) => nodes.map((node, index) => <circle key={`${layer}-${index}`} cx={node.x} cy={node.y} r={layerSizes[layer] > 20 ? 5 : 7} className={`network-neuron network-neuron-${layer === 0 ? "input" : layer === layerSizes.length - 1 ? "output" : "hidden"}`}><title>{labels[layer]} · neurona {index + 1}</title></circle>))}
+      {layerSizes.slice(1, -1).map((_, index) => <text key={`activation-${index}`} x={(columnX[index] + columnX[index + 1]) / 2} y={height - 8} textAnchor="middle" className="network-activation">ReLU</text>)}
+      <text x={columnX[columnX.length - 1]} y={height - 8} textAnchor="middle" className="network-activation">Lineal</text>
+    </svg></div>
+    {featureNames.length > 0 && <div className="network-feature-list"><strong>Variables de entrada ({featureNames.length})</strong><ul>{featureNames.map((name, index) => <li key={name}><span>{index + 1}</span>{name.replaceAll("_", " ")}</li>)}</ul></div>}
+  </section>;
 }
 
 function EpochExplorer({ history, bestEpoch, isActive }: { history: EpochMetric[]; bestEpoch: number | null; isActive: boolean }) {
@@ -196,7 +223,7 @@ function EpochExplorer({ history, bestEpoch, isActive }: { history: EpochMetric[
   if (!history.length) return <section className="classroom-chart-card">Esperando a que termine la primera época…</section>;
   const gap = current.validation_loss - current.train_loss;
   return <section className="training-chart-explorer" aria-label="Explorador interactivo de épocas">
-    <div className="training-chart-header"><div><span>VISUALIZACIÓN INTERACTIVA</span><h3>Explorador de épocas</h3><p>Elige una gráfica o mueve el selector para inspeccionar una época concreta.</p></div>
+      <div className="training-chart-header"><div><span>RENDIMIENTO DEL PROCESO DE ENTRENAMIENTO · MSE</span><h3>Aprendizaje y validación por época</h3><p>Curvas de error cuadrático medio y mejor época, inspiradas en la <a href="https://www.researchgate.net/publication/326137738/figure/fig3/AS:644106556542977@1530578378261/Figura-4-Rendimiento-del-proceso-entrenamiento-de-la-RNA.png" target="_blank" rel="noreferrer">Figura 4 de referencia</a>.</p></div>
       <div className="epoch-selector-summary"><span>ÉPOCA SELECCIONADA</span><strong>{current.epoch} <small>/ {history.length}</small></strong></div>
     </div>
     {isActive && <button className={`training-follow-button${followLatest ? " is-following" : ""}`} type="button" aria-pressed={followLatest} onClick={() => { setFollowLatest(true); setSelected(history.length - 1); }}>{followLatest ? "● Siguiendo el entrenamiento en vivo" : "Volver a la época más reciente"}</button>}
