@@ -14,7 +14,9 @@ from .preprocessing import (
     FeatureScaler,
     PreparedDataset,
     prepare_dataset,
+    prepare_chronological_dataset,
     split_by_satellite,
+    split_chronologically,
 )
 
 __all__ = [
@@ -32,5 +34,7 @@ __all__ = [
     "build_supervised_rows",
     "load_dataset_csv",
     "prepare_dataset",
+    "prepare_chronological_dataset",
     "split_by_satellite",
+    "split_chronologically",
 ]

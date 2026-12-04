@@ -58,3 +58,5 @@ Staff can bulk-import historical 2-line or 3-line TLE text catalogs with the `im
 Staff can also import observed daily F10.7 and Ap averages from CelesTrak Space Weather CSV files with the `import_space_weather` command. It skips predicted, interpolated, or incomplete rows and preserves fractional Ap averages. See [docs/api/space-weather.md](docs/api/space-weather.md) for source semantics and a dry-run example.
 
 The independent ML package joins stored orbital and lagged daily weather records into the supervised dataset contract. `build_supervised_rows()` only creates a target when a future TLE matches the selected horizon within one minute and reports missing joins. See [docs/machine-learning/data-preparation.md](docs/machine-learning/data-preparation.md) for the time-lag policy and the `build_training_csv` command.
+
+ML evaluation supports both satellite-held-out splits and chronological splits that purge target windows crossing time boundaries. The chronological utility is documented in [the data preparation guide](docs/machine-learning/data-preparation.md); current queued training continues to use satellite-held-out splits.

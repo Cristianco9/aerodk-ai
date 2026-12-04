@@ -21,11 +21,12 @@ It depends on NumPy and has no Django dependency.
   the caller so a training experiment can persist them with its configuration.
 
 Group splitting measures generalization to satellites not represented in the
-training split. It does not estimate future-in-time performance for already-seen
-satellites; that requires a separate chronological evaluation with horizon-aware
-purging of overlapping targets. Feature availability at the observation epoch must
-also be established by upstream dataset construction; the loader can verify the
-schema and timestamps but cannot prove the provenance of feature values.
+training split. For future-in-time evaluation on satellites that may appear in all
+partitions, use `split_chronologically()` or `prepare_chronological_dataset()`;
+these split on shared UTC observation-time boundaries and purge rows whose target
+epoch reaches or crosses the next split. Purged row indices are returned for audit.
+Both split strategies fit scaling from training rows only. Feature provenance and
+availability still depend on upstream dataset construction.
 
 ## Local use
 
@@ -73,3 +74,17 @@ upload/API before training. The command does not fetch source data, infer missin
 values, detect maneuvers, or assert that a dataset is scientifically representative.
 Preserve input file digests, source labels, and selection configuration with the
 experiment.
+
+## Chronological evaluation
+
+```python
+from aerodecay.data import load_dataset_csv, prepare_chronological_dataset
+
+table = load_dataset_csv("prepared-24h.csv")
+evaluation = prepare_chronological_dataset(table, feature_set="full")
+print("Purged overlapping targets:", len(evaluation.purged_indices))
+```
+
+The chronological split is an evaluation utility; asynchronous training jobs
+currently use satellite-held-out group splits. The chronological result supports
+time-forward assessment on known satellites and reports purge rows separately.

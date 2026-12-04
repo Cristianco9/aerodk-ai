@@ -9,8 +9,10 @@ from aerodecay.data import (
     FEATURE_COLUMNS,
     ORBITAL_FEATURE_COLUMNS,
     load_dataset_csv,
+    prepare_chronological_dataset,
     prepare_dataset,
     split_by_satellite,
+    split_chronologically,
 )
 from aerodecay.data.dataset import REQUIRED_COLUMNS
 
@@ -116,6 +118,60 @@ class PreprocessingTests(unittest.TestCase):
             split_by_satellite(one_satellite)
         with self.assertRaisesRegex(DataPreparationError, "feature_set"):
             prepare_dataset(self.table, feature_set="unknown")
+
+    def test_chronological_split_purges_target_horizons_at_boundaries(self):
+        rows = []
+        start = np.datetime64("2025-01-01T00:00:00")
+        for index in range(15):
+            observed = (start + np.timedelta64(index, "D")).astype("datetime64[s]").astype(str) + "Z"
+            target = (start + np.timedelta64(index + 1, "D")).astype("datetime64[s]").astype(str) + "Z"
+            rows.append([
+                10001,
+                observed,
+                target,
+                420 + index,
+                .001,
+                51,
+                20,
+                15,
+                0,
+                140 + index,
+                8,
+                .001,
+                24,
+                -.1,
+            ])
+        temporal_table = load_dataset_csv(StringIO(make_csv(rows)))
+
+        split, purged = split_chronologically(temporal_table)
+        self.assertEqual(set(split), {"train", "validation", "test"})
+        self.assertEqual(len(purged), 2)
+        self.assertEqual(len(set(np.concatenate([*split.values(), purged]))), 15)
+        self.assertTrue(all(temporal_table.target_epochs[index] < temporal_table.observation_epochs[split["validation"][0]] for index in split["train"]))
+        self.assertTrue(all(temporal_table.target_epochs[index] < temporal_table.observation_epochs[split["test"][0]] for index in split["validation"]))
+
+        prepared = prepare_chronological_dataset(temporal_table)
+        self.assertEqual(len(prepared.purged_indices), 2)
+        np.testing.assert_allclose(
+            prepared.scaler.mean,
+            temporal_table.features[prepared.row_indices["train"]].mean(axis=0),
+        )
+
+    def test_chronological_split_rejects_too_few_dates_and_empty_post_purge_partition(self):
+        with self.assertRaisesRegex(DataPreparationError, "three distinct"):
+            split_chronologically(self.table)
+
+        rows = []
+        for index in range(3):
+            rows.append([
+                10001,
+                f"2025-01-0{index + 1}T00:00:00Z",
+                f"2025-01-0{index + 2}T00:00:00Z",
+                420 + index, .001, 51, 20, 15, 0, 140, 8, .001, 24, -.1,
+            ])
+        minimal = load_dataset_csv(StringIO(make_csv(rows)))
+        with self.assertRaisesRegex(DataPreparationError, "leave rows in every split"):
+            split_chronologically(minimal)
 
 
 if __name__ == "__main__":
