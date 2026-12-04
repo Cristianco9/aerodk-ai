@@ -44,7 +44,8 @@ def run_training_job(self, job_id: int) -> dict:
         if job.status == TrainingJob.Status.QUEUED:
             job.status = TrainingJob.Status.RUNNING
             job.started_at = timezone.now()
-            job.save(update_fields=("status", "started_at"))
+            job.epoch_history = []
+            job.save(update_fields=("status", "started_at", "epoch_history"))
 
     try:
         table = load_dataset_csv(job.dataset.uploaded_file.path)
@@ -62,6 +63,20 @@ def run_training_job(self, job_id: int) -> dict:
                 seed=job.configuration["seed"],
                 checkpoint_path=checkpoint,
             )
+
+            epoch_history = []
+
+            def save_epoch(metrics):
+                epoch_history.append({
+                    "epoch": metrics.epoch,
+                    "train_loss": float(metrics.train_loss),
+                    "validation_loss": float(metrics.validation_loss),
+                })
+                TrainingJob.objects.filter(pk=job.pk, status__in=(
+                    TrainingJob.Status.RUNNING,
+                    TrainingJob.Status.CANCEL_REQUESTED,
+                )).update(epoch_history=epoch_history)
+
             training = trainer.fit(
                 model,
                 prepared.x_train,
@@ -69,6 +84,7 @@ def run_training_job(self, job_id: int) -> dict:
                 prepared.x_validation,
                 prepared.y_validation,
                 should_cancel=lambda: _cancellation_requested(job.pk),
+                on_epoch=save_epoch,
             )
             if training.cancelled or _cancellation_requested(job.pk):
                 TrainingJob.objects.filter(pk=job.pk, status=TrainingJob.Status.CANCEL_REQUESTED).update(

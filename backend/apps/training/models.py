@@ -22,6 +22,7 @@ class TrainingJob(models.Model):
     name = models.CharField(max_length=120)
     feature_set = models.CharField(max_length=16, choices=(("full", "Full"), ("orbital_only", "Orbital only")))
     configuration = models.JSONField(default=dict)
+    epoch_history = models.JSONField(default=list, blank=True)
     status = models.CharField(max_length=20, choices=Status.choices, default=Status.QUEUED)
     task_id = models.CharField(max_length=36, unique=True)
     error_message = models.CharField(max_length=255, blank=True)

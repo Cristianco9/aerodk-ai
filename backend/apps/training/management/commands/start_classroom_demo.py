@@ -85,10 +85,13 @@ class Command(BaseCommand):
 
         existing_model = ModelVersion.objects.filter(owner=owner, name=MODEL_NAME, dataset=dataset).order_by("-version").first()
         if existing_model:
-            if not existing_model.is_active:
-                activate_model_version(existing_model)
-            self.stdout.write(self.style.SUCCESS("The classroom model is already trained and ready for predictions."))
-            return
+            existing_job = TrainingJob.objects.filter(model_version=existing_model).first()
+            if existing_job and existing_job.epoch_history:
+                if not existing_model.is_active:
+                    activate_model_version(existing_model)
+                self.stdout.write(self.style.SUCCESS("The classroom model is trained and its graphs are ready."))
+                return
+            self.stdout.write("The previous model has no saved epoch graph; starting one run to record it.")
 
         try:
             job = create_training_job(

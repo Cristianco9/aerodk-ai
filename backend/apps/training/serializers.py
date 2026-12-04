@@ -30,12 +30,13 @@ class TrainingJobCreateSerializer(serializers.Serializer):
 
 class TrainingJobSerializer(serializers.ModelSerializer):
     dataset_id = serializers.IntegerField(read_only=True)
+    dataset_rows = serializers.IntegerField(source="dataset.row_count", read_only=True)
     model_version_id = serializers.IntegerField(read_only=True)
 
     class Meta:
         model = TrainingJob
         fields = (
-            "public_id", "name", "dataset_id", "feature_set", "configuration", "status",
+            "public_id", "name", "dataset_id", "dataset_rows", "feature_set", "configuration", "epoch_history", "status",
             "model_version_id", "error_message", "created_at", "started_at", "finished_at",
         )
         read_only_fields = fields

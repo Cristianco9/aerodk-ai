@@ -62,6 +62,7 @@ class MLPTrainer:
         x_validation: np.ndarray,
         y_validation: np.ndarray,
         should_cancel: Callable[[], bool] | None = None,
+        on_epoch: Callable[[EpochMetrics], None] | None = None,
     ) -> TrainingResult:
         train_x = model._features(x_train)
         train_y = model._targets(y_train, train_x.shape[0])
@@ -88,7 +89,10 @@ class MLPTrainer:
 
             train_loss = weighted_loss / train_x.shape[0]
             validation_loss = mean_squared_error(model.predict(validation_x), validation_y)
-            history.append(EpochMetrics(epoch, train_loss, validation_loss))
+            metrics = EpochMetrics(epoch, train_loss, validation_loss)
+            history.append(metrics)
+            if on_epoch is not None:
+                on_epoch(metrics)
             if validation_loss < best_loss - self.min_delta:
                 best_loss = validation_loss
                 best_epoch = epoch
