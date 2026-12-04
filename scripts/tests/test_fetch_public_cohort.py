@@ -6,6 +6,32 @@ from scripts import fetch_public_cohort as cohort
 
 
 class PublicCohortFetcherTests(unittest.TestCase):
+    def test_tle_epoch_uses_fixed_width_day_and_year_pivot(self):
+        self.assertEqual(
+            cohort.tle_epoch("1 25544U 98067A   24012.50000000"),
+            cohort.datetime(2024, 1, 12, 12, tzinfo=cohort.timezone.utc),
+        )
+        self.assertEqual(
+            cohort.tle_epoch("1 25544U 98067A   57001.00000000"),
+            cohort.datetime(1957, 1, 1, tzinfo=cohort.timezone.utc),
+        )
+
+    def test_tle_coverage_reports_observed_bounds_and_rejects_other_catalog_ids(self):
+        records = [
+            "ISS\n1 25544U 98067A   24012.50000000\n2 25544",
+            "ISS\n1 25544U 98067A   24015.00000000\n2 25544",
+        ]
+        coverage = cohort.tle_coverage(25544, records)
+        self.assertEqual(coverage["records"], 2)
+        self.assertEqual(coverage["first_epoch_utc"], "2024-01-12T12:00:00+00:00")
+        self.assertEqual(coverage["last_epoch_utc"], "2024-01-15T00:00:00+00:00")
+        with self.assertRaisesRegex(ValueError, "requested NORAD ID"):
+            cohort.tle_coverage(25544, [records[0].replace("25544", "20580")])
+
+    def test_tle_epoch_rejects_invalid_day(self):
+        with self.assertRaisesRegex(ValueError, "outside its valid year"):
+            cohort.tle_epoch("1 25544U 98067A   240367.00000000")
+
     def test_fetch_uses_only_https_on_allowlisted_hosts(self):
         with self.assertRaisesRegex(RuntimeError, "configured HTTPS data sources"):
             cohort.fetch("file:///etc/passwd")

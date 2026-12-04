@@ -18,7 +18,10 @@ scripts/fetch_public_cohort.py --output-dir data/raw
 The script defaults to `[2024-01-01, 2025-01-01)` and a selected 20-satellite
 cohort. It may be run for another date interval. The manifest records the exact
 NORAD selection, period, per-satellite TLE counts, retrieval time, source URLs,
-file sizes, and digests. Keep that manifest with the experiment record.
+file sizes, and digests. It also records the first and last epoch actually
+returned for each NORAD ID; these observed bounds can be shorter than the
+requested interval. Keep that manifest with the experiment record and use its
+observed bounds when describing data coverage.
 
 Review each import before writing. These commands use Compose so the raw files
 remain on the host and mount read-only in the one-off backend container:

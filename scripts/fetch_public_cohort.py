@@ -2,7 +2,8 @@
 """Fetch a small historical TLE cohort and matching CelesTrak weather archive."""
 
 import argparse
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
+from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 import hashlib
 import http.client
 import json
@@ -66,6 +67,38 @@ def sha256(content: bytes) -> str:
     return hashlib.sha256(content).hexdigest()
 
 
+def tle_epoch(line1: str) -> datetime:
+    """Read the fixed-width TLE epoch and return its UTC instant."""
+    if len(line1) < 32 or not line1.startswith("1 "):
+        raise ValueError("TLE line 1 is too short or has an invalid line number.")
+    try:
+        epoch_year = int(line1[18:20])
+        epoch_day = Decimal(line1[20:32])
+    except (ValueError, InvalidOperation) as exc:
+        raise ValueError("TLE line 1 has a malformed epoch field.") from exc
+    year = 2000 + epoch_year if epoch_year < 57 else 1900 + epoch_year
+    max_day = 366 if (year % 4 == 0 and (year % 100 != 0 or year % 400 == 0)) else 365
+    if not Decimal(1) <= epoch_day < Decimal(max_day + 1):
+        raise ValueError("TLE epoch day is outside its valid year.")
+    microseconds = int(((epoch_day - 1) * Decimal(86400_000_000)).quantize(Decimal("1"), rounding=ROUND_HALF_UP))
+    return datetime(year, 1, 1, tzinfo=timezone.utc) + timedelta(microseconds=microseconds)
+
+
+def tle_coverage(norad_id: int, blocks: list[str]) -> dict:
+    """Summarize returned record count and observed epoch bounds for one catalog ID."""
+    epochs = []
+    for block in blocks:
+        line1 = next((line for line in block.splitlines() if line.startswith("1 ")), None)
+        if line1 is None or line1[2:7] != f"{norad_id:05d}":
+            raise ValueError(f"TLE record does not contain the requested NORAD ID {norad_id}.")
+        epochs.append(tle_epoch(line1))
+    return {
+        "records": len(epochs),
+        "first_epoch_utc": min(epochs).isoformat() if epochs else None,
+        "last_epoch_utc": max(epochs).isoformat() if epochs else None,
+    }
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--start-date", default="2024-01-01", help="Inclusive UTC date (YYYY-MM-DD).")
@@ -88,9 +121,11 @@ def main() -> None:
 
     tle_blocks = []
     records_by_satellite = {}
+    coverage_by_satellite = {}
     for norad_id in DEFAULT_NORAD_IDS:
         blocks = fetch_tle_records(norad_id, start.isoformat(), end.isoformat())
         records_by_satellite[str(norad_id)] = len(blocks)
+        coverage_by_satellite[str(norad_id)] = tle_coverage(norad_id, blocks)
         tle_blocks.extend(blocks)
         time.sleep(0.5)
     if not tle_blocks:
@@ -111,10 +146,11 @@ def main() -> None:
         "tle_api": TLE_API,
         "norad_ids": list(DEFAULT_NORAD_IDS),
         "tle_records_by_norad_id": records_by_satellite,
+        "tle_epoch_coverage_by_norad_id": coverage_by_satellite,
         "tle_file": {"path": tle_path.name, "bytes": len(tle_bytes), "sha256": sha256(tle_bytes)},
         "space_weather_source": WEATHER_URL,
         "space_weather_file": {"path": weather_path.name, "bytes": len(weather_bytes), "sha256": sha256(weather_bytes)},
-        "selection": "One calendar year; selected LEO payloads; observed daily F10.7 and Ap are filtered during import.",
+        "selection": "Requested date range applies to retrieval; actual TLE epoch coverage is reported per satellite and may be shorter. Selected LEO payloads; observed daily F10.7 and Ap are filtered during import.",
     }
     manifest_path.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
     print(json.dumps(manifest, indent=2))
