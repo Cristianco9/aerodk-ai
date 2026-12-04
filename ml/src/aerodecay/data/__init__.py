@@ -1,6 +1,7 @@
 """Loading, splitting, and preprocessing of AeroDecay supervised data."""
 
 from .dataset import DataPreparationError, REQUIRED_COLUMNS, SupervisedTable, load_dataset_csv
+from .discontinuities import DiscontinuityCandidate, DiscontinuityReport, review_discontinuities
 from .feature_engineering import (
     MAX_TARGET_INTERPOLATION_GAP_HOURS,
     DailyWeatherRecord,
@@ -23,6 +24,8 @@ from .preprocessing import (
 __all__ = [
     "MAX_TARGET_INTERPOLATION_GAP_HOURS",
     "DataPreparationError",
+    "DiscontinuityCandidate",
+    "DiscontinuityReport",
     "DailyWeatherRecord",
     "DatasetBuildResult",
     "FEATURE_COLUMNS",
@@ -37,6 +40,7 @@ __all__ = [
     "load_dataset_csv",
     "prepare_dataset",
     "prepare_chronological_dataset",
+    "review_discontinuities",
     "split_by_satellite",
     "split_chronologically",
 ]

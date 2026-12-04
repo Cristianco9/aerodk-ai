@@ -84,6 +84,27 @@ values, detect maneuvers, or assert that a dataset is scientifically representat
 Preserve input file digests, source labels, and selection configuration with the
 experiment.
 
+## Review abrupt changes
+
+`review_discontinuities()` and `ml/scripts/review_discontinuities.py` flag large
+per-satellite target changes using a median/MAD screen. Defaults require at
+least eight rows per satellite, a six robust-scale deviation, and a minimum
+absolute change of 0.5 km. These are triage thresholds, not physical maneuver
+criteria. The report preserves row indices, epochs, target values, and
+per-satellite reference statistics. It does not modify or filter the dataset;
+review candidates against source TLEs and known events before deciding how to
+handle them.
+
+```sh
+PYTHONPATH=ml/src python ml/scripts/review_discontinuities.py \
+  data/processed/aerodk-2024-24h.csv \
+  --output data/processed/discontinuity-review-2024-24h.csv
+```
+
+The screening is retrospective because it evaluates the supervised target.
+Never use its flags to remove held-out test rows and then present the filtered
+test metrics as an unbiased forecast score.
+
 ## Chronological evaluation
 
 ```python

@@ -6,11 +6,13 @@ import numpy as np
 
 from aerodecay.data import (
     DataPreparationError,
+    DiscontinuityReport,
     FEATURE_COLUMNS,
     ORBITAL_FEATURE_COLUMNS,
     load_dataset_csv,
     prepare_chronological_dataset,
     prepare_dataset,
+    review_discontinuities,
     split_by_satellite,
     split_chronologically,
 )
@@ -76,6 +78,48 @@ class DatasetLoaderTests(unittest.TestCase):
         ]
         with self.assertRaisesRegex(DataPreparationError, "mix prediction horizons"):
             load_dataset_csv(StringIO(make_csv(rows)))
+
+
+class DiscontinuityReviewTests(unittest.TestCase):
+    def make_table(self):
+        rows = []
+        start = np.datetime64("2025-01-01T00:00:00")
+        changes = [-0.02] * 10
+        changes[5] = 0.8
+        for index, change in enumerate(changes):
+            observed = (start + np.timedelta64(index, "D")).astype("datetime64[s]").astype(str) + "Z"
+            target = (start + np.timedelta64(index + 1, "D")).astype("datetime64[s]").astype(str) + "Z"
+            rows.append([10001, observed, target, 420, .001, 51, 20, 15, 0, 140, 8, .001, 24, change])
+        for index in range(3):
+            observed = (start + np.timedelta64(index, "D")).astype("datetime64[s]").astype(str) + "Z"
+            target = (start + np.timedelta64(index + 1, "D")).astype("datetime64[s]").astype(str) + "Z"
+            rows.append([10002, observed, target, 421, .001, 51, 21, 15, 0, 141, 8, .001, 24, -.02])
+        return load_dataset_csv(StringIO(make_csv(rows)))
+
+    def test_flags_large_per_satellite_jump_without_mutating_dataset(self):
+        table = self.make_table()
+        original_targets = table.targets.copy()
+
+        report = review_discontinuities(table)
+
+        self.assertIsInstance(report, DiscontinuityReport)
+        self.assertEqual(report.row_count, 13)
+        self.assertEqual(report.evaluated_satellite_ids, (10001,))
+        self.assertEqual(report.insufficient_satellite_ids, (10002,))
+        self.assertEqual(len(report.candidates), 1)
+        self.assertEqual(report.candidates[0].row_index, 5)
+        self.assertEqual(report.candidates[0].satellite_id, 10001)
+        self.assertEqual(report.candidates[0].delta_a_km, 0.8)
+        np.testing.assert_array_equal(table.targets, original_targets)
+
+    def test_validates_screening_thresholds(self):
+        table = self.make_table()
+        with self.assertRaisesRegex(ValueError, "robust_z_threshold"):
+            review_discontinuities(table, robust_z_threshold=float("nan"))
+        with self.assertRaisesRegex(ValueError, "minimum_absolute_change_km"):
+            review_discontinuities(table, minimum_absolute_change_km=0)
+        with self.assertRaisesRegex(ValueError, "minimum_group_size"):
+            review_discontinuities(table, minimum_group_size=3.5)
 
 
 class PreprocessingTests(unittest.TestCase):

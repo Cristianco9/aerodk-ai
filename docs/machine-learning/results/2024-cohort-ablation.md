@@ -110,6 +110,23 @@ above. The runner is `ml/scripts/run_ablation.py`; use
 `--split-strategy chronological` to reproduce this evaluation from the same
 supervised CSV and source revision.
 
+## Discontinuity review
+
+The review-only median/MAD screen was applied to all 3,685 supervised rows
+using its documented defaults. It returned nine candidate rows, all for
+NORAD 25544 (ISS), in overlapping target windows ending around January 13 and
+January 27, 2024. The archived raw semi-major-axis series contains upward steps
+of approximately 2.7 km and 2.0 km around those windows. The available data do
+not establish whether these reflect maneuvers, orbit-determination changes, or
+other catalog effects. The nine rows are not nine independent events, and no
+rows were removed from either experiment.
+
+The ignored candidate report is
+`data/processed/discontinuity-review-2024-24h.csv`, SHA-256
+`7607f721ee05b7cdc614e9629ef5a2fc6d7d185d2de182cbc305e2451610992c`.
+Use it to guide source-record review; do not interpret it as a maneuver label
+or as evidence to filter the held-out test set.
+
 This is still one historical year, and target labels use bounded interpolation
 between TLEs. Inspect discontinuities and potential maneuvers, add additional
 years, and tune only against training/validation data before another held-out
