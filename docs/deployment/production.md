@@ -2,6 +2,8 @@
 
 The production overlay replaces the Django development server with a separate image that runs Gunicorn as an unprivileged user. WhiteNoise serves Django admin static assets collected into the image. Dataset uploads and registered model artifacts stay on the private `dataset_uploads` volume. The frontend and backend ports remain bound to host loopback; an external TLS reverse proxy must route public HTTPS traffic to the frontend and redirect public HTTP to HTTPS.
 
+The frontend and backend join `app_access_network` for loopback-published host access and `backend_network` for private service-to-service traffic. PostgreSQL, Redis, and the worker join only the internal `backend_network`; the database has no published host port. The frontend health check requests its local login page, while the backend health check validates database connectivity.
+
 This Compose profile does not provision certificates, a public reverse proxy, cloud secrets, or managed PostgreSQL. Backup and restore scripts are provided, but scheduling, off-host encryption, retention, and recovery drills remain operator responsibilities. Do not expose the backend or frontend container ports directly to the internet.
 
 ## Configure and start
