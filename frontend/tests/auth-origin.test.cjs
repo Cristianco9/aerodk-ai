@@ -78,3 +78,20 @@ test("uses the request origin when APP_ORIGIN is not configured", () => {
     if (previous !== undefined) process.env.APP_ORIGIN = previous;
   }
 });
+
+test("accepts each explicitly configured local origin", () => {
+  const previous = process.env.APP_ORIGIN;
+  process.env.APP_ORIGIN = "http://localhost:3000,http://127.0.0.1:3000";
+  try {
+    for (const origin of ["http://localhost:3000", "http://127.0.0.1:3000"]) {
+      const request = new Request("http://frontend:3000/api/auth/register", {
+        method: "POST",
+        headers: { origin },
+      });
+      assert.equal(rejectCrossOriginPost(request), null);
+    }
+  } finally {
+    if (previous === undefined) delete process.env.APP_ORIGIN;
+    else process.env.APP_ORIGIN = previous;
+  }
+});
