@@ -1,4 +1,4 @@
-"""Prepare and queue the one-command classroom demonstration."""
+"""Prepare a synthetic orbital dataset and queue a local training run."""
 
 import csv
 from datetime import datetime, timedelta, timezone
@@ -17,8 +17,8 @@ from apps.training.services import TrainingQueueError, create_training_job
 from apps.users.models import User
 
 
-DATASET_NAME = "AeroDK Classroom Demo v3 — modelo físico simplificado"
-MODEL_NAME = "AeroDK Classroom Demo"
+DATASET_NAME = "AeroDK Orbital Data v2"
+MODEL_NAME = "AeroDK MLP"
 SATELLITE_IDS = tuple(range(99001, 99025))
 ROWS_PER_SATELLITE = 180
 
@@ -101,10 +101,10 @@ def make_demo_csv() -> bytes:
 
 
 class Command(BaseCommand):
-    help = "Create a local synthetic dataset and queue its classroom MLP demonstration."
+    help = "Create a local synthetic orbital dataset and queue an MLP training run."
 
     def add_arguments(self, parser):
-        parser.add_argument("--username", default="admin", help="Administrator account that owns the demo.")
+            parser.add_argument("--username", default="admin", help="Administrator account that owns the dataset and model.")
 
     def handle(self, *args, **options):
         try:
@@ -112,11 +112,11 @@ class Command(BaseCommand):
         except User.DoesNotExist as exc:
             raise CommandError(f"User '{options['username']}' does not exist.") from exc
         if not (owner.is_superuser or owner.role == User.Role.ADMINISTRATOR):
-            raise CommandError("Use an administrator account to start the classroom demo.")
+            raise CommandError("Use an administrator account to start training.")
 
         dataset, created = self._get_or_create_dataset(owner)
         if not created:
-            self.stdout.write(f"Using the existing classroom dataset ({dataset.row_count} rows).")
+            self.stdout.write(f"Using the existing synthetic orbital dataset ({dataset.row_count} rows).")
 
         active_job = TrainingJob.objects.filter(
             owner=owner,
@@ -125,7 +125,7 @@ class Command(BaseCommand):
             status__in=(TrainingJob.Status.QUEUED, TrainingJob.Status.RUNNING, TrainingJob.Status.CANCEL_REQUESTED),
         ).first()
         if active_job:
-            self.stdout.write(self.style.WARNING(f"Classroom training is already {active_job.status.lower()}."))
+            self.stdout.write(self.style.WARNING(f"Training is already {active_job.status.lower()}."))
             self.stdout.write("Open the app and select Entrenamiento to see its status.")
             return
 
@@ -139,7 +139,7 @@ class Command(BaseCommand):
             if has_full_trace:
                 if not existing_model.is_active:
                     activate_model_version(existing_model)
-                self.stdout.write(self.style.SUCCESS("The classroom model is trained and its graphs are ready."))
+                self.stdout.write(self.style.SUCCESS("The orbital model is trained and its graphs are ready."))
                 return
             self.stdout.write("The previous model has no saved epoch graph; starting one run to record it.")
 
@@ -160,13 +160,13 @@ class Command(BaseCommand):
                     "gradient_clip_norm": 1.0,
                     "validation_strategy": "chronological_with_horizon_purge",
                     "activate_on_success": True,
-                    "classroom_demo": True,
+                    "synthetic_dataset": True,
                 },
             )
         except TrainingQueueError as exc:
             raise CommandError(str(exc)) from exc
 
-        self.stdout.write(self.style.SUCCESS(f"Classroom training started ({job.status.lower()})."))
+        self.stdout.write(self.style.SUCCESS(f"Orbital training started ({job.status.lower()})."))
         self.stdout.write("Open http://localhost:3000/model-lab to follow it, then choose Predicción.")
 
     def _get_or_create_dataset(self, owner):
@@ -179,13 +179,13 @@ class Command(BaseCommand):
         dataset = Dataset(
             owner=owner,
             name=DATASET_NAME,
-            description="Physics-informed synthetic teaching dataset: 24 simulated satellite profiles over 180 daily forecast intervals. Mean motion follows Kepler's third law; decay uses a first-order atmospheric drag proxy. Not observational orbital data.",
-            original_filename="aerodk-classroom-demo.csv",
+            description="Physics-informed synthetic orbital dataset: 24 simulated satellite profiles over 180 daily forecast intervals. Mean motion follows Kepler's third law; decay uses a first-order atmospheric drag proxy. Not observational orbital data.",
+            original_filename="aerodk-orbital-data.csv",
             file_size_bytes=len(content),
             sha256=metadata["sha256"],
             row_count=metadata["row_count"],
             horizon_hours=metadata["horizon_hours"],
-            source="Synthetic classroom demo",
+            source="Synthetic orbital data",
         )
         dataset.uploaded_file.save(dataset.original_filename, ContentFile(content), save=False)
         dataset.save()

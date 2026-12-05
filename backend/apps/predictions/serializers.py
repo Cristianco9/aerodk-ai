@@ -7,8 +7,14 @@ from .models import ModelVersion, PredictionRecord
 
 
 class ModelVersionSerializer(serializers.ModelSerializer):
+    name = serializers.SerializerMethodField()
     dataset_summary = serializers.SerializerMethodField()
     is_owned_by_caller = serializers.SerializerMethodField()
+
+    def get_name(self, instance):
+        if instance.name.lower().startswith("aerodk classroom demo"):
+            return "AeroDK MLP"
+        return instance.name
 
     def get_dataset_summary(self, instance):
         dataset = instance.dataset

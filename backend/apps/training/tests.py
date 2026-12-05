@@ -164,7 +164,7 @@ class TrainingJobApiTests(TestCase):
         self.assertEqual(TrainingJob.objects.count(), 3)
 
 
-class ClassroomDemoCommandTests(TestCase):
+class OrbitalTrainingCommandTests(TestCase):
     def setUp(self):
         self.media = tempfile.TemporaryDirectory()
         override = override_settings(MEDIA_ROOT=self.media.name)
@@ -172,31 +172,31 @@ class ClassroomDemoCommandTests(TestCase):
         self.addCleanup(override.disable)
         self.addCleanup(self.media.cleanup)
         self.owner = User.objects.create_superuser(
-            username="classroom-admin", email="classroom-admin@example.test", password="test-password"
+            username="orbital-admin", email="orbital-admin@example.test", password="test-password"
         )
 
     def test_command_creates_synthetic_data_and_queues_once_without_manual_upload(self):
         with patch("apps.training.tasks.run_training_job.apply_async") as dispatch:
             with self.captureOnCommitCallbacks(execute=True):
-                call_command("start_classroom_demo", username=self.owner.username, stdout=StringIO())
-            dataset = Dataset.objects.get(owner=self.owner, name="AeroDK Classroom Demo v2")
-            job = TrainingJob.objects.get(owner=self.owner, name="AeroDK Classroom Demo")
+                call_command("prepare_orbital_training", username=self.owner.username, stdout=StringIO())
+            dataset = Dataset.objects.get(owner=self.owner, name="AeroDK Orbital Data v2")
+            job = TrainingJob.objects.get(owner=self.owner, name="AeroDK MLP")
             self.assertEqual(dataset.row_count, 4320)
             self.assertEqual(dataset.horizon_hours, 24)
-            self.assertEqual(dataset.source, "Synthetic classroom demo")
+            self.assertEqual(dataset.source, "Synthetic orbital data")
             self.assertTrue(dataset.uploaded_file.name.endswith("/dataset.csv"))
             self.assertEqual(job.status, TrainingJob.Status.QUEUED)
             self.assertTrue(job.configuration["activate_on_success"])
-            self.assertTrue(job.configuration["classroom_demo"])
+            self.assertTrue(job.configuration["synthetic_dataset"])
             dispatch.assert_called_once()
 
-            call_command("start_classroom_demo", username=self.owner.username, stdout=StringIO())
+            call_command("prepare_orbital_training", username=self.owner.username, stdout=StringIO())
             self.assertEqual(TrainingJob.objects.filter(owner=self.owner).count(), 1)
 
     def test_command_requires_administrator_account(self):
-        User.objects.create_user(username="classroom-regular", password="test-password")
+        User.objects.create_user(username="standard-user", password="test-password")
         with self.assertRaisesRegex(CommandError, "administrator account"):
-            call_command("start_classroom_demo", username="classroom-regular", stdout=StringIO())
+            call_command("prepare_orbital_training", username="standard-user", stdout=StringIO())
 
 
 class TrainingWorkerTests(TestCase):

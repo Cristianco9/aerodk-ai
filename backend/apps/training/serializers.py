@@ -29,9 +29,15 @@ class TrainingJobCreateSerializer(serializers.Serializer):
 
 
 class TrainingJobSerializer(serializers.ModelSerializer):
+    name = serializers.SerializerMethodField()
     dataset_id = serializers.IntegerField(read_only=True)
     dataset_rows = serializers.IntegerField(source="dataset.row_count", read_only=True)
     model_version_id = serializers.IntegerField(read_only=True)
+
+    def get_name(self, instance):
+        if instance.name.lower().startswith("aerodk classroom demo"):
+            return "AeroDK MLP"
+        return instance.name
 
     class Meta:
         model = TrainingJob
