@@ -24,6 +24,13 @@ class DatasetViewSet(viewsets.ModelViewSet):
     pagination_class = DatasetPagination
     http_method_names = ["get", "post", "head", "options"]
 
+    def get_throttles(self):
+        # Dataset metadata reads may paginate through a large private catalog;
+        # keep the quota on storage-consuming uploads instead.
+        if self.action in {"list", "retrieve"}:
+            return []
+        return super().get_throttles()
+
     def get_queryset(self):
         # Uploaded scientific data is private to its owner, including for detail URLs.
         return Dataset.objects.filter(owner=self.request.user)
