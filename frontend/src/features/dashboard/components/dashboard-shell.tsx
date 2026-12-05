@@ -81,8 +81,8 @@ export function DashboardShell({ children }: Readonly<{ children?: React.ReactNo
         </Link></li>)}
       </ul></nav>
       <div className="sidebar-bottom">
-        <div className="data-status"><span className="status-dot" /><span><strong>Aplicación lista</strong><small>Entrenamiento y predicción de demostración</small></span></div>
-        <div className="sidebar-user"><span className="user-avatar">{initials}</span><span className="sidebar-user-name"><strong>{displayName}</strong><small>{user.role === "administrator" ? "Administrador" : "Cuenta de aula"}</small></span><button className="logout-text-button" onClick={() => void logout()} disabled={loggingOut}>{loggingOut ? "Saliendo…" : "Salir"}</button></div>
+        <div className="data-status"><span className="status-dot" /><span><strong>Aplicación lista</strong><small>Entrenamiento y predicción orbital</small></span></div>
+        <div className="sidebar-user"><span className="user-avatar">{initials}</span><span className="sidebar-user-name"><strong>{displayName}</strong><small>{user.role === "administrator" ? "Administrador" : "Cuenta estándar"}</small></span><button className="logout-text-button" onClick={() => void logout()} disabled={loggingOut}>{loggingOut ? "Saliendo…" : "Salir"}</button></div>
       </div>
     </aside>
 
@@ -93,7 +93,7 @@ export function DashboardShell({ children }: Readonly<{ children?: React.ReactNo
       </div><div className="topbar-meta"><span className="secure-pill"><span /> SESIÓN ACTIVA</span></div></header>
       {children ?? <div className="dashboard-content classroom-home">
         <section className="home-hero" aria-labelledby="home-title">
-          <div className="home-hero-copy"><span className="home-eyebrow"><i/> LABORATORIO AEROESPACIAL · PROYECTO DE AULA</span>
+          <div className="home-hero-copy"><span className="home-eyebrow"><i/> LABORATORIO AEROESPACIAL</span>
             <h1 id="home-title">Hola, {displayName}<br/><span>explora una órbita.</span></h1>
             <p>Entrena una red neuronal con datos orbitales de práctica, compara su desempeño y observa cómo cambia una trayectoria ante una predicción.</p>
             <div className="home-hero-actions"><Link className="home-primary-action" href="/predictions">Probar una predicción <span aria-hidden="true">→</span></Link><Link className="home-secondary-action" href="/model-lab">Ir al entrenamiento</Link></div>
@@ -117,12 +117,12 @@ export function DashboardShell({ children }: Readonly<{ children?: React.ReactNo
           <article><span className="home-card-icon home-icon-orbit">03</span><div><h2>Interpreta la órbita</h2><p>Explora la trayectoria estimada y sus valores derivados: altitud, período y velocidad.</p></div><Link href="/predictions" aria-label="Ver visualización orbital">↗</Link></article>
         </section>
         <section className="home-workflow" aria-labelledby="workflow-title"><div className="home-section-heading"><div><span className="form-kicker">RECORRIDO SUGERIDO</span><h2 id="workflow-title">De los datos a la trayectoria</h2></div><p>Un flujo corto para explorar el proyecto y entender qué aporta el modelo.</p></div>
-          <div className="classroom-steps" aria-label="Pasos de demostración">
+          <div className="classroom-steps" aria-label="Recorrido por la aplicación">
             <Link className="classroom-step" href="/model-lab"><span className="classroom-step-number">1</span><span><strong>Revisa el entrenamiento</strong><small>Consulta su estado, la arquitectura y las métricas frente a una referencia base.</small></span><span className="classroom-step-arrow" aria-hidden="true">→</span></Link>
             <Link className="classroom-step" href="/predictions"><span className="classroom-step-number">2</span><span><strong>Calcula una predicción</strong><small>Elige el modelo, define los parámetros y ejecuta el cálculo para ver la órbita.</small></span><span className="classroom-step-arrow" aria-hidden="true">→</span></Link>
           </div>
         </section>
-        <aside className="home-science-note"><span aria-hidden="true">ⓘ</span><p><strong>Alcance de esta demo.</strong> El dataset de aula es sintético y usa una aproximación simplificada del arrastre. La red estima el cambio del semieje mayor; la visualización es educativa y no representa una predicción orbital operacional.</p></aside>
+        <aside className="home-science-note"><span aria-hidden="true">ⓘ</span><p><strong>Alcance del modelo.</strong> Los datos de entrenamiento son sintéticos y usan una aproximación simplificada del arrastre. La red estima el cambio del semieje mayor; la trayectoria no representa una predicción orbital operacional.</p></aside>
       </div>}
     </main>
   </div>;

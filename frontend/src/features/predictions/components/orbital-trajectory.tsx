@@ -149,7 +149,7 @@ export function OrbitalTrajectory({ features, deltaA, horizonHours }: { features
         <tbody>{rows.map((row) => <tr key={row.time}><th scope="row">{row.time.toFixed(row.time % 1 ? 1 : 0)} h</th><td>{row.angle.toFixed(1)}°</td><td>{row.axis.toFixed(2)} km</td><td>{row.altitude.toFixed(2)} km</td><td>{(meanMotion * row.time / 24).toFixed(3)}</td></tr>)}</tbody>
       </table></div>
     </section>
-    <p className="classroom-note">Visualización educativa simplificada: usa la inclinación, RAAN, excentricidad y movimiento medio ingresados. Los puntos intermedios interpolan linealmente el cambio de semieje; no sustituyen una propagación orbital precisa ni una predicción operacional.</p>
+    <p className="classroom-note">Visualización simplificada: usa la inclinación, RAAN, excentricidad y movimiento medio ingresados. Los puntos intermedios interpolan linealmente el cambio de semieje; no sustituyen una propagación orbital precisa ni una predicción operacional.</p>
   </section>;
 }
 

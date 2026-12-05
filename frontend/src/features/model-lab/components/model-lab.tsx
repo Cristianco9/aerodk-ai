@@ -189,7 +189,7 @@ export function ModelLab() {
   }
 
   return <div className="dashboard-content classroom-page">
-    <div className="page-heading"><div><span className="form-kicker">DEMO DE AULA</span><h1>Entrenamiento</h1><p>Elige un dataset, inicia la corrida y sigue cómo aprende la red, época por época.</p></div><button className="classroom-refresh" type="button" onClick={() => { setRefreshing(true); void refresh(); void loadDatasets(); }} disabled={refreshing || datasetsLoading}>{refreshing || datasetsLoading ? "Actualizando…" : "Actualizar"}</button></div>
+    <div className="page-heading"><div><span className="form-kicker">ENTRENAMIENTO NEURONAL</span><h1>Entrenamiento</h1><p>Elige un dataset, inicia la corrida y sigue cómo aprende la red, época por época.</p></div><button className="classroom-refresh" type="button" onClick={() => { setRefreshing(true); void refresh(); void loadDatasets(); }} disabled={refreshing || datasetsLoading}>{refreshing || datasetsLoading ? "Actualizando…" : "Actualizar"}</button></div>
     {error && <div className="classroom-error" role="alert">{error} <button type="button" onClick={() => void refresh()}>Reintentar</button></div>}
     {loading && !latestJob && <section className="classroom-status-card" role="status">Buscando el estado…</section>}
     {!loading && <section className="training-launch-card" aria-labelledby="training-launch-title">
@@ -199,7 +199,7 @@ export function ModelLab() {
           {datasets.map((dataset) => <option key={dataset.id} value={dataset.id}>{dataset.name} · {dataset.row_count.toLocaleString("es-CO")} registros · {dataset.horizon_hours} h</option>)}
         </select></label>
         {selectedDataset && <p className="training-selected-dataset">{selectedDataset.description || selectedDataset.source || "Dataset validado"} · {selectedDataset.source || "Fuente no indicada"}</p>}
-        <div className="training-profile-note"><strong>Perfil:</strong> red 64 → 64 → 32 → 16 → 1, Adam, regularización L2, recorte de gradiente, 240 épocas máximas y parada temprana. La evaluación usa cortes cronológicos con purga del horizonte; el dataset de aula usa física simplificada y sigue siendo sintético.</div>
+        <div className="training-profile-note"><strong>Perfil:</strong> red 64 → 64 → 32 → 16 → 1, Adam, regularización L2, recorte de gradiente, 240 épocas máximas y parada temprana. La evaluación usa cortes cronológicos con purga del horizonte; los datos de práctica son sintéticos y utilizan física simplificada.</div>
         <button className="classroom-predict-button" type="submit" disabled={startingTraining || hasActiveTraining}>{startingTraining ? "Enviando a entrenamiento…" : hasActiveTraining ? "Entrenamiento en curso…" : "Entrenar con este dataset"}</button>
       </form> : <div className="training-empty-datasets"><p>Aún no hay datasets validados disponibles.</p><Link href="/datasets">Agregar o revisar datasets</Link></div>}
       {trainingNotice && <p className="training-launch-notice" role="status">{trainingNotice}</p>}
@@ -267,7 +267,7 @@ export function ModelLab() {
         </div></section>
       </section>
     </>}
-    <p className="classroom-note">La demo local usa un dataset sintético con movimiento medio coherente con la ley de Kepler y una aproximación de arrastre atmosférico. Las métricas ilustran el método; no representan desempeño sobre datos orbitales observados.</p>
+    <p className="classroom-note">El dataset es sintético: relaciona el movimiento medio con la ley de Kepler y aproxima el arrastre atmosférico. Las métricas describen este conjunto y no representan el desempeño con datos orbitales observados.</p>
   </div>;
 }
 

@@ -159,13 +159,13 @@ export function PredictionCenter() {
   }
 
   return <div className="dashboard-content classroom-page">
-    <div className="page-heading"><div><span className="form-kicker">DEMO DE AULA</span><h1>Predicción</h1><p>Los valores de ejemplo ya están preparados. Presiona el botón para probar el modelo.</p></div></div>
+    <div className="page-heading"><div><span className="form-kicker">ANÁLISIS ORBITAL</span><h1>Predicción</h1><p>Revisa los valores de entrada y calcula el cambio orbital estimado.</p></div></div>
     {error && <div className="classroom-error" role="alert">{error}</div>}
     {loading && <section className="classroom-status-card" role="status">Cargando el modelo…</section>}
     {!loading && selectableModels.length === 0 && <section className="classroom-status-card">
       <span className="classroom-status-label">MODELO NO DISPONIBLE</span><h2>Primero inicia un entrenamiento</h2>
-      <p>Predicción muestra los datasets que ya tienen un modelo entrenado. Inicia la demo o termina un entrenamiento para que aparezca aquí.</p>
-      <code>scripts/classroom-demo.sh</code><Link className="classroom-primary-link" href="/model-lab">Ver Entrenamiento</Link>
+      <p>Aquí aparecen los datasets que ya tienen un modelo entrenado. Inicia una corrida de entrenamiento para habilitar las predicciones.</p>
+      <Link className="classroom-primary-link" href="/model-lab">Ir a Entrenamiento</Link>
     </section>}
     {!loading && selectedModel && selectedDataset && <>
       <section className="classroom-prediction-panel" aria-labelledby="prediction-title">
@@ -201,7 +201,7 @@ export function PredictionCenter() {
           <button className="classroom-predict-button" type="submit" disabled={submitting}>{submitting ? "Calculando…" : "Calcular predicción"}</button>
         </form>
       </section>
-      {latest && predictionMatchesInputs && <section className="classroom-result" aria-live="polite"><span>CAMBIO ESTIMADO DEL SEMIEJE MAYOR</span><strong>{formatSigned(latest.estimate)} {latest.units}</strong><p>Horizonte: {latest.horizon_hours} horas · Resultado de demostración, no una medición orbital.</p></section>}
+      {latest && predictionMatchesInputs && <section className="classroom-result" aria-live="polite"><span>CAMBIO ESTIMADO DEL SEMIEJE MAYOR</span><strong>{formatSigned(latest.estimate)} {latest.units}</strong><p>Horizonte: {latest.horizon_hours} horas · Estimación del modelo, no una medición orbital.</p></section>}
       {latest && predictionMatchesInputs && <OrbitalTrajectory features={latest.input_features} deltaA={latest.estimate} horizonHours={latest.horizon_hours}/>}
       <section className="classroom-history"><div><h2>Últimas predicciones</h2></div>
         {history.length === 0 ? <p>Aún no has hecho una predicción.</p> : <ul>{history.slice(0, 5).map((item) => {
@@ -210,7 +210,7 @@ export function PredictionCenter() {
         })}</ul>}
       </section>
     </>}
-    <p className="classroom-note">La demostración local genera datos sintéticos con un modelo simplificado de arrastre y una relación orbital basada en Kepler. La RNA solo estima el cambio de semieje mayor; no propaga una órbita operacional ni reemplaza efemérides o validación con datos observados.</p>
+    <p className="classroom-note">El modelo usa datos sintéticos, una aproximación de arrastre y relaciones orbitales simplificadas. La RNA estima el cambio del semieje mayor; la trayectoria derivada no sustituye efemérides ni validación con datos observados.</p>
   </div>;
 }
 

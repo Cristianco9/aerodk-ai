@@ -42,12 +42,12 @@ export function LoginForm({ registered }: { registered: boolean }) {
       <aside className="auth-aside" aria-label="Presentación de AeroDK AI">
         <div className="auth-brand"><Brand /></div>
         <div className="auth-copy">
-          <span className="eyebrow">Demostración de aula</span>
+          <span className="eyebrow">INTELIGENCIA ORBITAL</span>
           <h1>Explora una <span>predicción orbital.</span></h1>
-          <p>Inicia sesión para ver el entrenamiento y probar el modelo de demostración.</p>
+          <p>Inicia sesión para consultar el entrenamiento y calcular predicciones orbitales.</p>
           <div className="orbit-figure" aria-hidden="true"><div className="orbit-track" /><div className="planet" /></div>
         </div>
-        <div className="auth-foot">AERODK AI&nbsp;&nbsp;·&nbsp;&nbsp;PROYECTO DE AULA</div>
+        <div className="auth-foot">AERODK AI&nbsp;&nbsp;·&nbsp;&nbsp;ANÁLISIS ORBITAL</div>
       </aside>
       <section className="auth-form-pane" aria-labelledby="login-title">
         <div className="auth-form-wrap">
@@ -55,7 +55,7 @@ export function LoginForm({ registered }: { registered: boolean }) {
           {registered && <p className="form-success" role="status">Cuenta creada. Inicia sesión para continuar.</p>}
           <span className="form-kicker">ACCESO A AERODK</span>
           <h2 id="login-title">Iniciar sesión</h2>
-          <p className="form-subtitle">Ingresa a la demostración del proyecto.</p>
+          <p className="form-subtitle">Accede a tu espacio de análisis orbital.</p>
           <form className="auth-form" onSubmit={submit}>
             <div className="field">
               <label htmlFor="username">Usuario</label>
@@ -71,7 +71,7 @@ export function LoginForm({ registered }: { registered: boolean }) {
               {!submitting && <span aria-hidden="true">→</span>}
             </button>
           </form>
-          <p className="auth-legal">Los valores son una demostración con datos sintéticos, no mediciones orbitales reales.</p>
+          <p className="auth-legal">Los valores mostrados usan datos sintéticos y no son mediciones orbitales reales.</p>
         </div>
       </section>
     </main>
