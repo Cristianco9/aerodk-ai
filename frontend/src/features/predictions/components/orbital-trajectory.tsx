@@ -21,7 +21,6 @@ export function OrbitalTrajectory({ features, deltaA, horizonHours }: { features
   const earthRadius = EARTH_RADIUS_KM * scale;
   const currentOrbit = orbitSegments(currentAxis, eccentricity, inclination, raan, scale);
   const predictedOrbit = orbitSegments(predictedAxis, eccentricity, inclination, raan, scale);
-  const currentPoint = projectOrbitPoint(currentAxis, eccentricity, inclination, raan, 0, scale);
   const orbitalPeriodHours = meanMotion > 0 ? 24 / meanMotion : null;
   const isPrediction = deltaA !== null;
   const estimatedDelta = deltaA ?? 0;
@@ -76,16 +75,15 @@ export function OrbitalTrajectory({ features, deltaA, horizonHours }: { features
       </g>
       {currentOrbit.front.map((path, index) => <path key={`current-front-${index}`} d={path} fill="none" stroke="#9fe9fa" strokeWidth="3.5" strokeDasharray="9 5" strokeLinecap="round"/>)}
       {isPrediction && predictedOrbit.front.map((path, index) => <path key={`predicted-front-${index}`} d={path} fill="none" stroke="#c5f26d" strokeWidth="4.5" strokeLinecap="round"/>)}
-      {livePoint.depth < 0 && <SatelliteMarker point={livePoint}/>}
-      <circle cx={currentPoint.x} cy={currentPoint.y} r="4" fill="#b9e8f1" stroke="#071522" strokeWidth="2"><title>Posición inicial</title></circle>
       <g className="orbit-scene-caption"><circle cx="30" cy="34" r="4" fill="#62c4dd"/><text x="43" y="39">TIERRA</text><text x="790" y="39" textAnchor="end">HORIZONTE: {horizonHours} H</text></g>
-    {livePoint.depth >= 0 && <SatelliteMarker point={livePoint}/>}</svg>
+      {livePoint.depth < 0 ? <BehindPlanetMarker point={livePoint}/> : <SatelliteMarker point={livePoint}/>}</svg>
       <aside className="orbital-telemetry" aria-label="Telemetría orbital actual">
         <div className="telemetry-header"><span className="telemetry-live-dot"/><div><strong>TELEMETRÍA EN VIVO</strong><small>Simulación acelerada · 3 min = {horizonHours} h</small></div></div>
         <div className="telemetry-primary"><span>Altitud actual simulada</span><strong>{telemetry.altitude.toFixed(2)} km</strong></div>
         <div className="telemetry-primary"><span>Velocidad orbital</span><strong>{telemetry.speed.toFixed(3)} km/s</strong></div>
         <dl>
           <TelemetryRow label="Tiempo simulado" value={`${simulationHours.toFixed(2)} / ${horizonHours} h`}/>
+          <TelemetryRow label="Visibilidad" value={livePoint.depth < 0 ? "Detrás del planeta" : "Visible en la órbita"}/>
           <TelemetryRow label="Fase orbital" value={`${degrees360(trueAnomaly).toFixed(1)}°`}/>
           <TelemetryRow label="Semieje actual" value={`${liveAxis.toFixed(2)} km`}/>
           <TelemetryRow label="Velocidad radial" value={`${telemetry.radialVelocity.toFixed(4)} km/s`}/>
@@ -190,6 +188,16 @@ function SatelliteMarker({ point }: { point: { x: number; y: number } }) {
     <circle r="12" fill="#d7ff79" fillOpacity=".16" stroke="#d7ff79" strokeWidth="1.5"/>
     <path d="M 0 -12 L 6 7 L 0 4 L -6 7 Z" fill="#e6ff9c" stroke="#071522" strokeWidth="1.5"/>
     <circle r="3" fill="#fff"/>
+  </g>;
+}
+
+function BehindPlanetMarker({ point }: { point: { x: number; y: number } }) {
+  return <g className="behind-planet-marker" transform={`translate(${point.x} ${point.y})`} aria-hidden="true">
+    <circle r="13" fill="#071522" fillOpacity=".7" stroke="#6ed4e8" strokeWidth="2" strokeDasharray="3 4"/>
+    <circle r="4" fill="#a8f1ff" fillOpacity=".75"/>
+    <path d="M -19 0 H -9 M 9 0 H 19 M 0 -19 V -9 M 0 9 V 19" stroke="#a8f1ff" strokeWidth="1.5"/>
+    <rect x="15" y="-29" width="78" height="21" rx="5" fill="#092331" stroke="#4bb7cc"/>
+    <text x="54" y="-14" textAnchor="middle" fill="#ccf7ff" fontSize="11" fontFamily="ui-monospace, monospace">TRAS TIERRA</text>
   </g>;
 }
 

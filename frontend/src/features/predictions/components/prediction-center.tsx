@@ -114,7 +114,8 @@ export function PredictionCenter() {
     const value = values[feature];
     return [feature, value !== undefined && value.trim() !== "" && Number.isFinite(Number(value)) ? Number(value) : Number(DEMO_VALUES[feature] ?? 0)];
   }));
-  const predictionMatchesInputs = Boolean(latest && latest.model_version === selectedModel?.public_id && features.every((feature) => latest.input_features[feature] === previewFeatures[feature]));
+  const inputsAreComplete = features.every((feature) => values[feature] !== undefined && values[feature].trim() !== "" && Number.isFinite(Number(values[feature])));
+  const predictionMatchesInputs = Boolean(latest && inputsAreComplete && latest.model_version === selectedModel?.public_id && features.every((feature) => latest.input_features[feature] === previewFeatures[feature]));
 
   useEffect(() => {
     if (!selectedModel) { setValues({}); return; }
@@ -131,6 +132,7 @@ export function PredictionCenter() {
     setError(null);
     const input: Record<string, number> = {};
     for (const feature of features) {
+      if (values[feature] === undefined || values[feature].trim() === "") return setError(`Ingresa un valor: ${FEATURE_LABELS[feature] ?? feature}.`);
       const value = Number(values[feature]);
       if (!Number.isFinite(value)) return setError(`Revisa el valor: ${FEATURE_LABELS[feature] ?? feature}.`);
       input[feature] = value;
@@ -172,7 +174,11 @@ export function PredictionCenter() {
           <label className="classroom-model-select"><span>Dataset de entrenamiento</span><select value={selectedDataset.id} onChange={(event) => { setSelectedDatasetId(Number(event.target.value)); setSelectedId(""); }}>
             {datasetOptions.map((dataset) => <option key={dataset.id} value={dataset.id}>{dataset.name} · {dataset.row_count.toLocaleString("es-CO")} registros</option>)}
           </select></label>
-          {datasetModels.length > 1 && <label className="classroom-model-select"><span>Modelo entrenado con este dataset</span><select value={selectedModel.public_id} onChange={(event) => setSelectedId(event.target.value)}>{datasetModels.map((model) => <option key={model.public_id} value={model.public_id}>{model.name} · v{model.version}{model.is_active ? " · recomendado" : " · histórico"}</option>)}</select></label>}
+          <label className="classroom-model-select"><span>Modelo para calcular la trayectoria</span><select value={selectedModel.public_id} onChange={(event) => {
+            const chosen = selectableModels.find((model) => model.public_id === event.target.value);
+            if (chosen?.dataset !== null && chosen?.dataset !== undefined) setSelectedDatasetId(chosen.dataset);
+            setSelectedId(event.target.value);
+          }}>{selectableModels.map((model) => <option key={model.public_id} value={model.public_id}>{model.name} · v{model.version} · {model.dataset_summary?.name ?? "Sin dataset"}{model.is_active ? " · recomendado" : " · histórico"}</option>)}</select></label>
         </div>
         <section className="prediction-training-summary" aria-label="Información del entrenamiento seleccionado">
           <div className="prediction-training-summary-heading"><div><span>DATASET SELECCIONADO</span><strong>{selectedDataset.name}</strong></div><small>{selectedDataset.source || "Fuente no especificada"}</small></div>
@@ -194,7 +200,7 @@ export function PredictionCenter() {
         </form>
       </section>
       {latest && predictionMatchesInputs && <section className="classroom-result" aria-live="polite"><span>CAMBIO ESTIMADO DEL SEMIEJE MAYOR</span><strong>{formatSigned(latest.estimate)} {latest.units}</strong><p>Horizonte: {latest.horizon_hours} horas · Resultado de demostración, no una medición orbital.</p></section>}
-      <OrbitalTrajectory features={previewFeatures} deltaA={predictionMatchesInputs ? latest?.estimate ?? null : null} horizonHours={selectedModel.horizon_hours}/>
+      {latest && predictionMatchesInputs && <OrbitalTrajectory features={latest.input_features} deltaA={latest.estimate} horizonHours={latest.horizon_hours}/>}
       <section className="classroom-history"><div><h2>Últimas predicciones</h2></div>
         {history.length === 0 ? <p>Aún no has hecho una predicción.</p> : <ul>{history.slice(0, 5).map((item) => {
           const sourceModel = models.find((model) => model.public_id === item.model_version);
