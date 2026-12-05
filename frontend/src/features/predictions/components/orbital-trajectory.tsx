@@ -78,7 +78,7 @@ export function OrbitalTrajectory({ features, deltaA, horizonHours }: { features
         const y = (index * 83 + 29) % 480 + 10;
         return <circle key={index} cx={x} cy={y} r={index % 5 === 0 ? 1.6 : 1} fill="#b7d5e0" opacity={index % 3 === 0 ? .7 : .32}/>;
       })}
-      <g className="orbit-scene-grid" aria-hidden="true"><path d="M410 54V446M214 250H606"/><circle cx="410" cy="250" r="226"/><circle cx="410" cy="250" r="238"/></g>
+      <g className="orbit-scene-grid" aria-hidden="true"><path d="M410 54V446M214 250H606"/><circle cx="410" cy="250" r="215"/><circle cx="410" cy="250" r="225"/></g>
       <circle cx="410" cy="250" r={earthRadius + 16} fill="url(#earth-glow)"/>
       {currentOrbit.back.map((path, index) => <path key={`current-back-${index}`} d={path} fill="none" stroke="#668b99" strokeWidth="2.5" strokeDasharray="7 6" opacity=".58"/>)}
       {isPrediction && predictedOrbit.back.map((path, index) => <path key={`predicted-back-${index}`} d={path} fill="none" stroke="#809b4f" strokeWidth="3" strokeDasharray="6 6" opacity=".55"/>)}
@@ -93,9 +93,9 @@ export function OrbitalTrajectory({ features, deltaA, horizonHours }: { features
       {currentOrbit.front.map((path, index) => <path key={`current-front-${index}`} d={path} fill="none" stroke="#9fe9fa" strokeWidth="3.5" strokeDasharray="9 5" strokeLinecap="round"/>)}
       {isPrediction && predictedOrbit.front.map((path, index) => <path key={`predicted-front-${index}`} d={path} fill="none" stroke="#c5f26d" strokeWidth="4.5" strokeLinecap="round"/>)}
       {recentTrail.front.map((path, index) => <path key={`trail-front-${index}`} d={path} fill="none" stroke="url(#satellite-trail)" strokeWidth="7" strokeLinecap="round" filter="url(#orbit-trail-glow)"/>)}
-      <g className="orbit-scene-caption"><rect x="20" y="18" width="780" height="43" rx="9" fill="#0a1c29" fillOpacity=".88" stroke="#34505d"/><circle cx="39" cy="39" r="4" fill="#a9ef75"/><text x="53" y="44">ORBITAL TRACK · 2D</text><text x="788" y="44" textAnchor="end">T+ {simulationHours.toFixed(1)} H / {horizonHours} H</text></g>
+      <g className="orbit-scene-caption"><rect x="20" y="3" width="780" height="34" rx="9" fill="#0a1c29" fillOpacity=".96" stroke="#34505d"/><circle cx="39" cy="20" r="4" fill="#a9ef75"/><text x="53" y="25">ORBITAL TRACK · 2D</text><text x="788" y="25" textAnchor="end">T+ {simulationHours.toFixed(1)} H / {horizonHours} H</text></g>
       <g className="orbit-final-label"><circle cx={finalPoint.x} cy={finalPoint.y} r="10"/><path d={`M ${finalPoint.x - 15} ${finalPoint.y} H ${finalPoint.x + 15} M ${finalPoint.x} ${finalPoint.y - 15} V ${finalPoint.y + 15}`}/><text x={Math.min(finalPoint.x + 18, 735)} y={Math.max(finalPoint.y - 15, 79)}>FIN</text></g>
-      {livePoint.depth < 0 ? <BehindPlanetMarker point={livePoint}/> : <SatelliteMarker point={livePoint}/>}<g className="orbit-timeline"><text x="28" y="462">T+ 0 H</text><line x1="94" x2="726" y1="458" y2="458"/><line x1="94" x2={94 + 632 * simulationProgress} y1="458" y2="458" className="orbit-timeline-progress"/>{[0, .25, .5, .75, 1].map((point) => <circle key={point} cx={94 + 632 * point} cy="458" r="3"/>)}<text x="792" y="462" textAnchor="end">T+ {horizonHours} H</text></g></svg>
+      {livePoint.depth < 0 ? <BehindPlanetMarker point={livePoint}/> : <SatelliteMarker point={livePoint}/>}<g className="orbit-timeline"><text x="28" y="486">T+ 0 H</text><line x1="94" x2="726" y1="482" y2="482"/><line x1="94" x2={94 + 632 * simulationProgress} y1="482" y2="482" className="orbit-timeline-progress"/>{[0, .25, .5, .75, 1].map((point) => <circle key={point} cx={94 + 632 * point} cy="482" r="3"/>)}<text x="792" y="486" textAnchor="end">T+ {horizonHours} H</text></g></svg>
       <aside className="orbital-telemetry" aria-label="Telemetría orbital actual">
         <div className="telemetry-header"><span className="telemetry-live-dot"/><div><strong>TELEMETRÍA EN VIVO</strong><small>Simulación acelerada · 3 min = {horizonHours} h</small></div></div>
         <div className="telemetry-primary"><span>Altitud actual simulada</span><strong>{telemetry.altitude.toFixed(2)} km</strong></div>
