@@ -92,12 +92,37 @@ export function DashboardShell({ children }: Readonly<{ children?: React.ReactNo
         <div className="breadcrumb">AERODK <span>/</span> <strong>{pageLabels[pathname] ?? "Inicio"}</strong></div>
       </div><div className="topbar-meta"><span className="secure-pill"><span /> SESIÓN ACTIVA</span></div></header>
       {children ?? <div className="dashboard-content classroom-home">
-        <div className="page-heading"><div><span className="form-kicker">PROYECTO DE AULA</span><h1>Hola, {displayName}</h1><p>Consulta el entrenamiento y prueba una predicción.</p></div></div>
-        <section className="classroom-steps" aria-label="Pasos de demostración">
-          <Link className="classroom-step" href="/model-lab"><span className="classroom-step-number">1</span><span><strong>Ver entrenamiento</strong><small>Consulta si está en cola, entrenando o listo.</small></span><span className="classroom-step-arrow" aria-hidden="true">→</span></Link>
-          <Link className="classroom-step" href="/predictions"><span className="classroom-step-number">2</span><span><strong>Probar una predicción</strong><small>Los valores de ejemplo ya estarán preparados.</small></span><span className="classroom-step-arrow" aria-hidden="true">→</span></Link>
+        <section className="home-hero" aria-labelledby="home-title">
+          <div className="home-hero-copy"><span className="home-eyebrow"><i/> LABORATORIO AEROESPACIAL · PROYECTO DE AULA</span>
+            <h1 id="home-title">Hola, {displayName}<br/><span>explora una órbita.</span></h1>
+            <p>Entrena una red neuronal con datos orbitales de práctica, compara su desempeño y observa cómo cambia una trayectoria ante una predicción.</p>
+            <div className="home-hero-actions"><Link className="home-primary-action" href="/predictions">Probar una predicción <span aria-hidden="true">→</span></Link><Link className="home-secondary-action" href="/model-lab">Ir al entrenamiento</Link></div>
+            <div className="home-tags"><span>Red neuronal</span><span>Métricas de prueba</span><span>Telemetría simulada</span></div>
+          </div>
+          <div className="home-orbit-visual" aria-hidden="true"><div className="home-orbit-glow"/><svg viewBox="0 0 440 340" role="presentation">
+            <defs><radialGradient id="home-earth" cx="34%" cy="28%"><stop offset="0" stopColor="#7de0df"/><stop offset=".48" stopColor="#247595"/><stop offset="1" stopColor="#102d4b"/></radialGradient><linearGradient id="home-orbit-line"><stop stopColor="#60cbe0" stopOpacity=".1"/><stop offset=".5" stopColor="#a3f0db"/><stop offset="1" stopColor="#ceef73" stopOpacity=".35"/></linearGradient></defs>
+            <ellipse cx="220" cy="170" rx="182" ry="83" transform="rotate(-21 220 170)" fill="none" stroke="url(#home-orbit-line)" strokeWidth="2" strokeDasharray="5 8"/>
+            <ellipse cx="220" cy="170" rx="145" ry="58" transform="rotate(24 220 170)" fill="none" stroke="#68bdd0" strokeOpacity=".26" strokeWidth="1"/>
+            <circle cx="220" cy="170" r="70" fill="#54bfd0" opacity=".12"/><circle cx="220" cy="170" r="57" fill="url(#home-earth)" stroke="#a4eef0" strokeOpacity=".75"/>
+            <path d="M180 157c14-17 27-16 35-7s20 4 28-4 21-8 34 4M174 185c18 8 28 4 37 0s16 0 21 8 19 11 34 2" fill="none" stroke="#93d8c6" strokeOpacity=".38" strokeWidth="5" strokeLinecap="round"/>
+            <g transform="translate(362 108) rotate(24)"><path d="M0-12 6 8 0 5-6 8Z" fill="#e5ff94" stroke="#12252f" strokeWidth="2"/><path d="M-7-2h-16v12h16m14-12h16v12H7" fill="#51bfd2" stroke="#c8f4ee" strokeWidth="1.5"/><circle r="3" fill="#fff"/></g>
+            <circle cx="362" cy="108" r="17" fill="none" stroke="#cbf17d" strokeOpacity=".3"/><circle cx="362" cy="108" r="3" fill="#efffa7"/>
+            <g fill="#fff"><circle cx="66" cy="85" r="1.5" opacity=".8"/><circle cx="335" cy="265" r="1.4" opacity=".65"/><circle cx="104" cy="248" r="1.2" opacity=".65"/><circle cx="383" cy="204" r="1.2" opacity=".7"/><circle cx="145" cy="55" r="1.3" opacity=".6"/></g>
+            <text x="220" y="279" textAnchor="middle" fill="#b8cdd4" fontSize="10" letterSpacing="2">SIMULACIÓN ORBITAL</text>
+          </svg><span className="home-orbit-caption"><i/> MODELO + VISUALIZACIÓN</span></div>
         </section>
-        <p className="classroom-note">Los datos son sintéticos para demostrar el programa; no son mediciones reales ni predicciones orbitales operacionales.</p>
+        <section className="home-capabilities" aria-label="Qué puedes explorar">
+          <article><span className="home-card-icon home-icon-train">01</span><div><h2>Entrena y observa</h2><p>Elige el dataset y revisa las épocas, la pérdida, los gradientes y las métricas de evaluación.</p></div><Link href="/model-lab" aria-label="Abrir entrenamiento">↗</Link></article>
+          <article><span className="home-card-icon home-icon-predict">02</span><div><h2>Predice un cambio</h2><p>Selecciona una versión del modelo e ingresa condiciones orbitales para calcular Δa.</p></div><Link href="/predictions" aria-label="Abrir predicción">↗</Link></article>
+          <article><span className="home-card-icon home-icon-orbit">03</span><div><h2>Interpreta la órbita</h2><p>Explora la trayectoria estimada y sus valores derivados: altitud, período y velocidad.</p></div><Link href="/predictions" aria-label="Ver visualización orbital">↗</Link></article>
+        </section>
+        <section className="home-workflow" aria-labelledby="workflow-title"><div className="home-section-heading"><div><span className="form-kicker">RECORRIDO SUGERIDO</span><h2 id="workflow-title">De los datos a la trayectoria</h2></div><p>Un flujo corto para explorar el proyecto y entender qué aporta el modelo.</p></div>
+          <div className="classroom-steps" aria-label="Pasos de demostración">
+            <Link className="classroom-step" href="/model-lab"><span className="classroom-step-number">1</span><span><strong>Revisa el entrenamiento</strong><small>Consulta su estado, la arquitectura y las métricas frente a una referencia base.</small></span><span className="classroom-step-arrow" aria-hidden="true">→</span></Link>
+            <Link className="classroom-step" href="/predictions"><span className="classroom-step-number">2</span><span><strong>Calcula una predicción</strong><small>Elige el modelo, define los parámetros y ejecuta el cálculo para ver la órbita.</small></span><span className="classroom-step-arrow" aria-hidden="true">→</span></Link>
+          </div>
+        </section>
+        <aside className="home-science-note"><span aria-hidden="true">ⓘ</span><p><strong>Alcance de esta demo.</strong> El dataset de aula es sintético y usa una aproximación simplificada del arrastre. La red estima el cambio del semieje mayor; la visualización es educativa y no representa una predicción orbital operacional.</p></aside>
       </div>}
     </main>
   </div>;
