@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 type OrbitalFeatures = Record<string, number>;
 
@@ -26,11 +26,18 @@ export function OrbitalTrajectory({ features, deltaA, horizonHours }: { features
   const estimatedDelta = deltaA ?? 0;
   const predictedPerigeeAltitude = predictedAxis * (1 - eccentricity) - EARTH_RADIUS_KM;
   const [simulationProgress, setSimulationProgress] = useState(0);
+  const [simulationPlaying, setSimulationPlaying] = useState(true);
+  const progressRef = useRef(0);
   useEffect(() => {
-    const started = performance.now();
-    const timer = window.setInterval(() => setSimulationProgress(((performance.now() - started) % SIMULATION_DURATION_MS) / SIMULATION_DURATION_MS), 100);
+    if (!simulationPlaying) return;
+    const started = performance.now() - progressRef.current * SIMULATION_DURATION_MS;
+    const timer = window.setInterval(() => {
+      const progress = ((performance.now() - started) % SIMULATION_DURATION_MS) / SIMULATION_DURATION_MS;
+      progressRef.current = progress;
+      setSimulationProgress(progress);
+    }, 100);
     return () => window.clearInterval(timer);
-  }, [altitude, eccentricity, inclination, raan, meanMotion, estimatedDelta, horizonHours]);
+  }, [altitude, eccentricity, inclination, raan, meanMotion, estimatedDelta, horizonHours, simulationPlaying]);
   const simulationHours = simulationProgress * horizonHours;
   const initialMotion = meanMotion || 24 / periodFromAxis(currentAxis);
   const finalMotion = 24 / periodFromAxis(predictedAxis);
@@ -39,6 +46,10 @@ export function OrbitalTrajectory({ features, deltaA, horizonHours }: { features
   const liveAxis = currentAxis + estimatedDelta * simulationProgress;
   const telemetry = orbitTelemetry(liveAxis, eccentricity, inclination, raan, trueAnomaly);
   const livePoint = projectOrbitPoint(liveAxis, eccentricity, inclination, raan, trueAnomaly, scale);
+  const finalTurns = horizonHours / 24 * (initialMotion + (finalMotion - initialMotion) / 2);
+  const finalAnomaly = finalTurns * Math.PI * 2;
+  const finalPoint = projectOrbitPoint(predictedAxis, eccentricity, inclination, raan, finalAnomaly, scale);
+  const recentTrail = orbitArcSegments(liveAxis, eccentricity, inclination, raan, trueAnomaly - 0.58, trueAnomaly, scale);
 
   const rows = CHECKPOINTS.map((fraction) => {
     const time = horizonHours * fraction;
@@ -50,12 +61,15 @@ export function OrbitalTrajectory({ features, deltaA, horizonHours }: { features
 
   return <section className="orbital-trajectory" aria-labelledby="trajectory-title">
     <div className="orbital-trajectory-heading"><div><span className="classroom-status-label">{isPrediction ? "RESULTADO DEL MODELO" : "VISTA PREVIA EN VIVO"}</span><h2 id="trajectory-title">Trayectoria orbital del satélite</h2><p>{isPrediction ? `Órbita estimada durante las próximas ${horizonHours} horas.` : "La gráfica cambia al editar los parámetros. Calcula la predicción para ver el efecto estimado del modelo."}</p></div>
-      <div className="orbit-legend"><span><i className="orbit-legend-current"/>Órbita de entrada</span>{isPrediction && <span><i className="orbit-legend-predicted"/>Órbita estimada</span>}</div>
+      <div className="orbit-heading-actions"><div className="orbit-legend"><span><i className="orbit-legend-current"/>Órbita inicial</span>{isPrediction && <span><i className="orbit-legend-predicted"/>Órbita estimada</span>}</div><button type="button" className="orbit-playback" onClick={() => setSimulationPlaying((playing) => !playing)} aria-label={simulationPlaying ? "Pausar simulación orbital" : "Reanudar simulación orbital"}>{simulationPlaying ? "Ⅱ" : "▶"}<span>{simulationPlaying ? "Pausar" : "Reanudar"}</span></button></div>
     </div>
     <div className="orbital-live-layout"><svg className="orbital-trajectory-svg" viewBox="0 0 820 500" role="img" aria-label={isPrediction ? `Comparación de órbitas; cambio estimado de semieje ${estimatedDelta.toFixed(2)} kilómetros, horizonte ${horizonHours} horas` : `Vista previa de la órbita ingresada, altitud ${altitude.toFixed(1)} kilómetros`}>
       <defs>
-        <radialGradient id="earth-fill" cx="32%" cy="28%"><stop offset="0" stopColor="#4389a1"/><stop offset=".55" stopColor="#174765"/><stop offset="1" stopColor="#0b2238"/></radialGradient>
-        <radialGradient id="earth-glow"><stop offset=".68" stopColor="#39b3d0" stopOpacity="0"/><stop offset="1" stopColor="#39b3d0" stopOpacity=".3"/></radialGradient>
+        <radialGradient id="earth-fill" cx="30%" cy="26%"><stop offset="0" stopColor="#5cabc0"/><stop offset=".42" stopColor="#286989"/><stop offset=".78" stopColor="#174362"/><stop offset="1" stopColor="#07182a"/></radialGradient>
+        <radialGradient id="earth-glow"><stop offset=".68" stopColor="#39b3d0" stopOpacity="0"/><stop offset=".88" stopColor="#39b3d0" stopOpacity=".08"/><stop offset="1" stopColor="#39b3d0" stopOpacity=".36"/></radialGradient>
+        <linearGradient id="earth-night" x1="0" x2="1" y1="0" y2="1"><stop stopColor="#04101d" stopOpacity="0"/><stop offset="1" stopColor="#020813" stopOpacity=".8"/></linearGradient>
+        <linearGradient id="satellite-trail" x1="0" x2="1"><stop stopColor="#d9ff8a" stopOpacity=".08"/><stop offset="1" stopColor="#f3ffb5"/></linearGradient>
+        <filter id="orbit-trail-glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="3" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
         <clipPath id="earth-clip"><circle cx="410" cy="250" r={earthRadius}/></clipPath>
       </defs>
       <rect width="820" height="500" rx="18" fill="#071522"/>
@@ -64,19 +78,24 @@ export function OrbitalTrajectory({ features, deltaA, horizonHours }: { features
         const y = (index * 83 + 29) % 480 + 10;
         return <circle key={index} cx={x} cy={y} r={index % 5 === 0 ? 1.6 : 1} fill="#b7d5e0" opacity={index % 3 === 0 ? .7 : .32}/>;
       })}
-      <circle cx="410" cy="250" r={earthRadius + 12} fill="url(#earth-glow)"/>
+      <g className="orbit-scene-grid" aria-hidden="true"><path d="M410 54V446M214 250H606"/><circle cx="410" cy="250" r="226"/><circle cx="410" cy="250" r="238"/></g>
+      <circle cx="410" cy="250" r={earthRadius + 16} fill="url(#earth-glow)"/>
       {currentOrbit.back.map((path, index) => <path key={`current-back-${index}`} d={path} fill="none" stroke="#668b99" strokeWidth="2.5" strokeDasharray="7 6" opacity=".58"/>)}
       {isPrediction && predictedOrbit.back.map((path, index) => <path key={`predicted-back-${index}`} d={path} fill="none" stroke="#809b4f" strokeWidth="3" strokeDasharray="6 6" opacity=".55"/>)}
+      {recentTrail.back.map((path, index) => <path key={`trail-back-${index}`} d={path} fill="none" stroke="url(#satellite-trail)" strokeWidth="6" strokeDasharray="5 4" opacity=".5" strokeLinecap="round"/>)}
       <circle cx="410" cy="250" r={earthRadius} fill="url(#earth-fill)" stroke="#78bed1" strokeWidth="1.3"/>
       <g clipPath="url(#earth-clip)" fill="none" stroke="#79c7cb" strokeWidth="1" opacity=".28">
         <ellipse cx="410" cy="250" rx={earthRadius * .42} ry={earthRadius}/><ellipse cx="410" cy="250" rx={earthRadius * .78} ry={earthRadius}/>
         <ellipse cx="410" cy="250" rx={earthRadius} ry={earthRadius * .36}/><ellipse cx="410" cy="250" rx={earthRadius} ry={earthRadius * .72}/>
         <path d={`M ${410 - earthRadius} 250 Q 410 ${250 - earthRadius * .2} ${410 + earthRadius} 250`}/>
       </g>
+      <circle cx="410" cy="250" r={earthRadius} fill="url(#earth-night)" pointerEvents="none"/>
       {currentOrbit.front.map((path, index) => <path key={`current-front-${index}`} d={path} fill="none" stroke="#9fe9fa" strokeWidth="3.5" strokeDasharray="9 5" strokeLinecap="round"/>)}
       {isPrediction && predictedOrbit.front.map((path, index) => <path key={`predicted-front-${index}`} d={path} fill="none" stroke="#c5f26d" strokeWidth="4.5" strokeLinecap="round"/>)}
-      <g className="orbit-scene-caption"><circle cx="30" cy="34" r="4" fill="#62c4dd"/><text x="43" y="39">TIERRA</text><text x="790" y="39" textAnchor="end">HORIZONTE: {horizonHours} H</text></g>
-      {livePoint.depth < 0 ? <BehindPlanetMarker point={livePoint}/> : <SatelliteMarker point={livePoint}/>}</svg>
+      {recentTrail.front.map((path, index) => <path key={`trail-front-${index}`} d={path} fill="none" stroke="url(#satellite-trail)" strokeWidth="7" strokeLinecap="round" filter="url(#orbit-trail-glow)"/>)}
+      <g className="orbit-scene-caption"><rect x="20" y="18" width="780" height="43" rx="9" fill="#0a1c29" fillOpacity=".88" stroke="#34505d"/><circle cx="39" cy="39" r="4" fill="#a9ef75"/><text x="53" y="44">ORBITAL TRACK · 2D</text><text x="788" y="44" textAnchor="end">T+ {simulationHours.toFixed(1)} H / {horizonHours} H</text></g>
+      <g className="orbit-final-label"><circle cx={finalPoint.x} cy={finalPoint.y} r="10"/><path d={`M ${finalPoint.x - 15} ${finalPoint.y} H ${finalPoint.x + 15} M ${finalPoint.x} ${finalPoint.y - 15} V ${finalPoint.y + 15}`}/><text x={Math.min(finalPoint.x + 18, 735)} y={Math.max(finalPoint.y - 15, 79)}>FIN</text></g>
+      {livePoint.depth < 0 ? <BehindPlanetMarker point={livePoint}/> : <SatelliteMarker point={livePoint}/>}<g className="orbit-timeline"><text x="28" y="462">T+ 0 H</text><line x1="94" x2="726" y1="458" y2="458"/><line x1="94" x2={94 + 632 * simulationProgress} y1="458" y2="458" className="orbit-timeline-progress"/>{[0, .25, .5, .75, 1].map((point) => <circle key={point} cx={94 + 632 * point} cy="458" r="3"/>)}<text x="792" y="462" textAnchor="end">T+ {horizonHours} H</text></g></svg>
       <aside className="orbital-telemetry" aria-label="Telemetría orbital actual">
         <div className="telemetry-header"><span className="telemetry-live-dot"/><div><strong>TELEMETRÍA EN VIVO</strong><small>Simulación acelerada · 3 min = {horizonHours} h</small></div></div>
         <div className="telemetry-primary"><span>Altitud actual simulada</span><strong>{telemetry.altitude.toFixed(2)} km</strong></div>
@@ -136,6 +155,23 @@ export function OrbitalTrajectory({ features, deltaA, horizonHours }: { features
 
 function orbitSegments(axis: number, eccentricity: number, inclination: number, raan: number, scale: number) {
   const points = Array.from({ length: 361 }, (_, index) => projectOrbitPoint(axis, eccentricity, inclination, raan, index * Math.PI / 180, scale));
+  const front: string[] = [], back: string[] = [];
+  let segment = [points[0]], isFront = points[0].depth >= 0;
+  for (const point of points.slice(1)) {
+    const nextFront = point.depth >= 0;
+    if (nextFront !== isFront) {
+      if (segment.length > 1) (isFront ? front : back).push(pathFromPoints(segment));
+      segment = [segment[segment.length - 1], point]; isFront = nextFront;
+    } else segment.push(point);
+  }
+  if (segment.length > 1) (isFront ? front : back).push(pathFromPoints(segment));
+  return { front, back };
+}
+
+function orbitArcSegments(axis: number, eccentricity: number, inclination: number, raan: number, start: number, end: number, scale: number) {
+  const points = Array.from({ length: 25 }, (_, index) => projectOrbitPoint(
+    axis, eccentricity, inclination, raan, start + (end - start) * index / 24, scale,
+  ));
   const front: string[] = [], back: string[] = [];
   let segment = [points[0]], isFront = points[0].depth >= 0;
   for (const point of points.slice(1)) {

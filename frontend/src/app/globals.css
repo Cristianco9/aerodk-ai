@@ -706,11 +706,27 @@ button, input, select, textarea { font-size: max(16px, 1em); }
 .orbital-trajectory-heading h2 { margin: 0; color: #f3f6f4; font-size: clamp(24px, 3vw, 32px); }
 .orbital-trajectory-heading p { margin: 7px 0 0; color: #afbec4; font-size: 17px; }
 .orbit-legend { display: grid; gap: 8px; color: #dce5e6; font-size: 15px; white-space: nowrap; }
+.orbit-heading-actions { display: flex; align-items: center; gap: 16px; }
+.orbit-playback { display: inline-flex; min-height: 40px; align-items: center; justify-content: center; gap: 8px; padding: 0 12px; border: 1px solid #456371; border-radius: 8px; color: #e2f0ea; background: #112734; font-size: 13px; font-weight: 800; cursor: pointer; }
+.orbit-playback:hover { border-color: #a7d885; background: #173543; }
+.orbit-playback > span { font-size: 12px; }
 .orbit-legend span { display: flex; align-items: center; gap: 8px; }
 .orbit-legend i { display: inline-block; width: 18px; height: 3px; border-radius: 3px; }
 .orbit-legend-current { background: #9dc8d4; }.orbit-legend-predicted { background: #c5f26d; }
 .orbital-trajectory-svg { display: block; width: 100%; height: auto; border-radius: 18px; }
-.orbit-scene-caption { fill: #d3e3e7; font: 16px ui-monospace, monospace; letter-spacing: .1em; }
+.orbit-scene-caption { fill: #d3e3e7; font: 13px ui-monospace, monospace; letter-spacing: .11em; }
+.orbit-scene-grid { fill: none; stroke: #8dc4d4; stroke-width: 1; opacity: .08; }
+.orbit-final-label { fill: none; stroke: #d7fa81; stroke-width: 1.5; stroke-dasharray: 3 3; opacity: .9; }
+.orbit-final-label circle { fill: #071522; fill-opacity: .7; }
+.orbit-final-label text { fill: #e8f8b5; stroke: none; font: 700 10px ui-monospace, monospace; letter-spacing: .1em; }
+.orbit-timeline { fill: #b4c7cb; font: 10px ui-monospace, monospace; letter-spacing: .04em; }
+.orbit-timeline line { stroke: #536c76; stroke-width: 2; }
+.orbit-timeline .orbit-timeline-progress { stroke: #c5f26d; stroke-width: 3; filter: drop-shadow(0 0 4px #c5f26d88); }
+.orbit-timeline circle { fill: #9fbac2; stroke: #071522; stroke-width: 1; }
+.orbit-timeline circle:first-of-type { fill: #c5f26d; }
+.behind-planet-marker { filter: drop-shadow(0 0 8px rgba(112,229,249,.6)); }
+.behind-planet-marker > circle:nth-child(2) { animation: behind-marker-beacon 1s ease-in-out infinite alternate; }
+@keyframes behind-marker-beacon { to { opacity: .3; transform: scale(.75); } }
 .orbital-trajectory-facts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
 .orbital-trajectory-facts > div { display: grid; gap: 6px; padding: 14px; border: 1px solid #263b4a; border-radius: 9px; background: #102331; }
 .trajectory-table-section { display: grid; gap: 14px; padding: clamp(15px, 2.5vw, 22px); border: 1px solid #293f50; border-radius: 12px; background: #0d1d2a; }
@@ -728,6 +744,7 @@ button, input, select, textarea { font-size: max(16px, 1em); }
 .orbital-trajectory-facts > div > strong { color: #f4f7f3; font-size: clamp(20px, 2.2vw, 25px); line-height: 1.2; font-variant-numeric: tabular-nums; }
 .orbital-live-layout { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(255px, .75fr); align-items: stretch; gap: 14px; }
 .orbital-trajectory-svg { width: 100%; min-width: 0; min-height: 0; aspect-ratio: 820 / 500; background: #071522; }
+.orbital-trajectory-svg { box-shadow: 0 10px 30px rgba(0,0,0,.16); }
 .orbital-telemetry { display: grid; align-content: start; gap: 10px; min-width: 0; padding: 17px; border: 1px solid #304a59; border-radius: 12px; color: #e9f1f1; background: linear-gradient(160deg, #102331, #0a1824); font-variant-numeric: tabular-nums; }
 .telemetry-header { display: flex; align-items: center; gap: 10px; padding-bottom: 10px; border-bottom: 1px solid #304654; }
 .telemetry-header > div { display: grid; gap: 4px; }
@@ -837,6 +854,9 @@ button, input, select, textarea { font-size: max(16px, 1em); }
 .training-glossary strong { color: #edf2ec; }
 
 @media (max-width: 760px) {
+  .orbit-heading-actions { width: 100%; align-items: start; justify-content: space-between; }
+  .orbit-legend { gap: 6px; font-size: 13px; }
+  .orbit-playback { flex-shrink: 0; }
   .home-hero { grid-template-columns: 1fr; min-height: auto; padding: 28px 22px 19px; }
   .home-hero h1 { font-size: clamp(36px, 10vw, 48px); }
   .home-orbit-visual { min-height: 235px; margin: -5px -10px 0; }
