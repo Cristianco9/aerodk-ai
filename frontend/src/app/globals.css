@@ -714,16 +714,21 @@ button, input, select, textarea { font-size: max(16px, 1em); }
 .orbit-legend i { display: inline-block; width: 18px; height: 3px; border-radius: 3px; }
 .orbit-legend-current { background: #9dc8d4; }.orbit-legend-predicted { background: #c5f26d; }
 .orbital-trajectory-svg { display: block; width: 100%; height: auto; border-radius: 18px; }
-.orbit-scene-caption { fill: #d3e3e7; font: 13px ui-monospace, monospace; letter-spacing: .11em; }
+.orbital-scene { display: grid; min-width: 0; gap: 100px; align-content: start; padding: 18px; border-radius: 18px; background: #071522; }
+.orbit-scene-caption { display: flex; min-height: 34px; align-items: center; justify-content: space-between; gap: 16px; padding: 0 16px; border: 1px solid #34505d; border-radius: 9px; color: #d3e3e7; background: #0a1c29; font: 13px ui-monospace, monospace; letter-spacing: .11em; }
+.orbit-scene-caption span:first-child { display: inline-flex; align-items: center; gap: 10px; }
+.orbit-scene-caption i { width: 8px; height: 8px; border-radius: 50%; background: #a9ef75; }
 .orbit-scene-grid { fill: none; stroke: #8dc4d4; stroke-width: 1; opacity: .08; }
 .orbit-final-label { fill: none; stroke: #d7fa81; stroke-width: 1.5; stroke-dasharray: 3 3; opacity: .9; }
 .orbit-final-label circle { fill: #071522; fill-opacity: .7; }
 .orbit-final-label text { fill: #e8f8b5; stroke: none; font: 700 10px ui-monospace, monospace; letter-spacing: .1em; }
-.orbit-timeline { fill: #b4c7cb; font: 10px ui-monospace, monospace; letter-spacing: .04em; }
-.orbit-timeline line { stroke: #536c76; stroke-width: 2; }
-.orbit-timeline .orbit-timeline-progress { stroke: #c5f26d; stroke-width: 3; filter: drop-shadow(0 0 4px #c5f26d88); }
-.orbit-timeline circle { fill: #9fbac2; stroke: #071522; stroke-width: 1; }
-.orbit-timeline circle:first-of-type { fill: #c5f26d; }
+.orbit-timeline { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 14px; color: #b4c7cb; font: 10px ui-monospace, monospace; letter-spacing: .04em; }
+.orbit-timeline-track { position: relative; height: 10px; }
+.orbit-timeline-track i { position: absolute; top: 50%; display: block; transform: translateY(-50%); }
+.orbit-timeline-base { width: 100%; height: 2px; background: #536c76; }
+.orbit-timeline .orbit-timeline-progress { z-index: 1; height: 3px; border-radius: 3px; background: #c5f26d; box-shadow: 0 0 4px #c5f26d88; }
+.orbit-timeline-stop { z-index: 2; width: 6px; height: 6px; transform: translate(-50%, -50%); border: 1px solid #071522; border-radius: 50%; background: #9fbac2; }
+.orbit-timeline-stop.is-start { transform: translateY(-50%); background: #c5f26d; }
 .behind-planet-marker { filter: drop-shadow(0 0 8px rgba(112,229,249,.6)); }
 .behind-planet-marker > circle:nth-child(2) { animation: behind-marker-beacon 1s ease-in-out infinite alternate; }
 @keyframes behind-marker-beacon { to { opacity: .3; transform: scale(.75); } }
