@@ -1,8 +1,8 @@
 # AeroDK AI
 
-Aplicación web educativa para explorar el entrenamiento de una red neuronal y estimar cambios en el semieje mayor de una órbita. Incluye un observatorio de entrenamiento, selección de datasets y modelos, telemetría orbital simulada y una visualización de trayectoria.
+Aplicación web para explorar el entrenamiento de una red neuronal y estimar cambios en el semieje mayor de una órbita. Incluye un observatorio de entrenamiento, selección de datasets y modelos, telemetría orbital simulada y una visualización de trayectoria.
 
-> **Alcance:** la demo de aula genera datos sintéticos con una aproximación de arrastre y usa relaciones orbitales simplificadas. La red predice Δa; la trayectoria y sus valores derivados son educativos, no efemérides ni predicciones operacionales.
+> **Alcance científico:** el sistema genera datos sintéticos con una aproximación de arrastre y usa relaciones orbitales simplificadas. La red predice Δa; la trayectoria y sus valores derivados no son efemérides ni predicciones operacionales.
 
 ## Recorrido por la aplicación
 
@@ -36,7 +36,7 @@ Aplicación web educativa para explorar el entrenamiento de una red neuronal y e
 - Git.
 - Puertos locales `3000` y `8000` disponibles.
 
-El proyecto está preparado para ejecutarse localmente. No necesitas configurar claves de servicios externos ni cargar un dataset para probar la demo. No uses los valores locales de Compose como configuración de producción.
+El proyecto está preparado para ejecutarse localmente. No necesitas configurar claves de servicios externos ni cargar un dataset para probarlo. No uses los valores locales de Compose como configuración de producción.
 
 ## Instalación paso a paso
 
@@ -49,7 +49,7 @@ cd aerodk-ai
 
 ### 2. Inicia los servicios
 
-No hace falta crear un archivo `.env` para la instalación de aula: Compose usa valores locales predeterminados.
+No hace falta crear un archivo `.env` para la instalación local: Compose usa valores predeterminados.
 
 ```bash
 docker compose up --build -d --wait
@@ -76,27 +76,27 @@ docker compose exec backend python manage.py createsuperuser
 
 Sigue las preguntas de la terminal y luego inicia sesión en la aplicación con esa cuenta. Así, los modelos que entrenes y las predicciones quedarán asociados al mismo usuario. Las credenciales se crean localmente y nunca se guardan en el repositorio.
 
-## Preparar y usar la demostración
+## Entrenamiento y predicción
 
-### 1. Genera el dataset y encola el entrenamiento de aula
+### 1. Genera el dataset sintético y encola el entrenamiento
 
 Reemplaza `TU_USUARIO` por el usuario superadministrador creado en el paso anterior:
 
 ```bash
-./scripts/classroom-demo.sh --username TU_USUARIO
+./scripts/prepare-training.sh --username TU_USUARIO
 ```
 
 El comando crea una muestra sintética determinista con 24 perfiles de satélite y 4.320 registros, y encola el entrenamiento. Tiene hasta 120 épocas y puede detenerse antes si la validación deja de mejorar. También puedes ejecutar el comando directamente si los servicios ya están activos:
 
 ```bash
-docker compose exec backend python manage.py start_classroom_demo --username TU_USUARIO
+docker compose exec backend python manage.py prepare_orbital_training --username TU_USUARIO
 ```
 
 ### 2. Sigue el entrenamiento
 
 Abre [http://localhost:3000/model-lab](http://localhost:3000/model-lab). La pantalla se actualiza mientras el worker entrena. Cuando la corrida termina, muestra el observatorio completo: arquitectura, época seleccionada, pérdida, gradiente, tiempos y métricas.
 
-El perfil de aula usa una red densa `10 → 64 → 64 → 32 → 16 → 1`, Adam, regularización L2, recorte del gradiente y parada temprana. Las particiones respetan el orden temporal y purgan observaciones cuyo horizonte cruza el límite entre particiones. Las métricas de prueba se comparan con una referencia que predice Δa = 0; un skill negativo indica que la red no superó esa referencia.
+La configuración usa una red densa `10 → 64 → 64 → 32 → 16 → 1`, Adam, regularización L2, recorte del gradiente y parada temprana. Las particiones respetan el orden temporal y purgan observaciones cuyo horizonte cruza el límite entre particiones. Las métricas de prueba se comparan con una referencia que predice Δa = 0; un skill negativo indica que la red no superó esa referencia.
 
 También puedes elegir un dataset validado en **Entrenamiento** y presionar **Entrenar con este dataset** para comenzar otra corrida desde la interfaz.
 
@@ -139,7 +139,7 @@ docker compose down -v
 | `frontend/` | Interfaz Next.js: inicio, entrenamiento y predicción. |
 | `backend/` | API Django REST, autenticación, datasets, trabajos y modelos registrados. |
 | `ml/` | Preparación de datos, red neuronal NumPy y evaluación. |
-| `scripts/classroom-demo.sh` | Inicia Compose y prepara la demostración local. |
+| `scripts/prepare-training.sh` | Inicia Compose y prepara una corrida de entrenamiento local. |
 | `postman/specs/aerodk-ai.openapi.yaml` | Contrato versionado de la API. |
 | `docs/` | Guías técnicas, científicas, de seguridad y arquitectura. |
 
