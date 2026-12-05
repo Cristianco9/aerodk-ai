@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { OrbitalTrajectory } from "./orbital-trajectory";
 
-type Metrics = { mae?: number | null; rmse?: number | null; r2?: number | null; sample_count?: number | null };
+type Metrics = { mae?: number | null; rmse?: number | null; r2?: number | null; sample_count?: number | null; persistence_baseline?: { mae?: number | null; rmse?: number | null }; skill_vs_persistence?: number | null };
 type DatasetSummary = { id: number; name: string; row_count: number; horizon_hours: number; source: string; created_at: string };
 type ModelVersion = {
   id: number;
@@ -189,6 +189,8 @@ export function PredictionCenter() {
             <SummaryValue label="Prueba · MAE" value={selectedModel.test_metrics.mae == null ? "—" : `${selectedModel.test_metrics.mae.toFixed(4)} km`}/>
             <SummaryValue label="Prueba · RMSE" value={selectedModel.test_metrics.rmse == null ? "—" : `${selectedModel.test_metrics.rmse.toFixed(4)} km`}/>
             <SummaryValue label="Prueba · R²" value={selectedModel.test_metrics.r2?.toFixed(3) ?? "—"}/>
+            <SummaryValue label="Referencia sin cambio · MAE" value={selectedModel.test_metrics.persistence_baseline?.mae == null ? "—" : `${selectedModel.test_metrics.persistence_baseline.mae.toFixed(4)} km`}/>
+            <SummaryValue label="Mejora de la red vs. referencia" value={selectedModel.test_metrics.skill_vs_persistence == null ? "—" : `${(selectedModel.test_metrics.skill_vs_persistence * 100).toFixed(1)}%`}/>
             <SummaryValue label="Versión de datos" value={selectedModel.dataset_version.slice(0, 12) || "—"}/>
           </div>
         </section>
@@ -208,7 +210,7 @@ export function PredictionCenter() {
         })}</ul>}
       </section>
     </>}
-    <p className="classroom-note">Esta práctica usa datos sintéticos. El resultado demuestra el flujo de la aplicación y no debe interpretarse como una predicción real de órbita.</p>
+    <p className="classroom-note">La demostración local genera datos sintéticos con un modelo simplificado de arrastre y una relación orbital basada en Kepler. La RNA solo estima el cambio de semieje mayor; no propaga una órbita operacional ni reemplaza efemérides o validación con datos observados.</p>
   </div>;
 }
 

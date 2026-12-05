@@ -12,7 +12,7 @@ type EpochMetric = {
   gradient_norm: number;
   batch_count: number;
 };
-type RegressionMetrics = { mae?: number | null; rmse?: number | null; r2?: number | null; sample_count?: number | null };
+type RegressionMetrics = { mae?: number | null; rmse?: number | null; r2?: number | null; sample_count?: number | null; persistence_baseline?: { mae?: number | null; rmse?: number | null }; skill_vs_persistence?: number | null };
 type TrainingJob = {
   public_id: string;
   name: string;
@@ -199,7 +199,7 @@ export function ModelLab() {
           {datasets.map((dataset) => <option key={dataset.id} value={dataset.id}>{dataset.name} · {dataset.row_count.toLocaleString("es-CO")} registros · {dataset.horizon_hours} h</option>)}
         </select></label>
         {selectedDataset && <p className="training-selected-dataset">{selectedDataset.description || selectedDataset.source || "Dataset validado"} · {selectedDataset.source || "Fuente no indicada"}</p>}
-        <div className="training-profile-note"><strong>Perfil robusto:</strong> red densa 64 → 64 → 32 → 16 → 1, Adam, regularización L2, recorte de gradiente, 240 épocas máximas y parada temprana según validación.</div>
+        <div className="training-profile-note"><strong>Perfil:</strong> red 64 → 64 → 32 → 16 → 1, Adam, regularización L2, recorte de gradiente, 240 épocas máximas y parada temprana. La evaluación usa cortes cronológicos con purga del horizonte; el dataset de aula usa física simplificada y sigue siendo sintético.</div>
         <button className="classroom-predict-button" type="submit" disabled={startingTraining || hasActiveTraining}>{startingTraining ? "Enviando a entrenamiento…" : hasActiveTraining ? "Entrenamiento en curso…" : "Entrenar con este dataset"}</button>
       </form> : <div className="training-empty-datasets"><p>Aún no hay datasets validados disponibles.</p><Link href="/datasets">Agregar o revisar datasets</Link></div>}
       {trainingNotice && <p className="training-launch-notice" role="status">{trainingNotice}</p>}
@@ -249,7 +249,9 @@ export function ModelLab() {
             <DetailRow label="Registros totales" value={String(latestJob.dataset_rows)}/>
             <DetailRow label="Entrenamiento" value={`${model?.training_metrics.sample_count ?? "—"} muestras`}/>
             <DetailRow label="Validación" value={`${model?.validation_metrics.sample_count ?? "—"} muestras`}/>
-            <DetailRow label="Prueba" value={`${model?.test_metrics.sample_count ?? "—"} muestras`}/>
+            <DetailRow label="Prueba temporal" value={`${model?.test_metrics.sample_count ?? "—"} muestras posteriores al entrenamiento`}/>
+            <DetailRow label="MAE base (sin cambio)" value={model?.test_metrics.persistence_baseline?.mae == null ? "—" : `${model.test_metrics.persistence_baseline.mae.toFixed(4)} km`}/>
+            <DetailRow label="Mejora de MAE vs. base" value={model?.test_metrics.skill_vs_persistence == null ? "—" : `${(model.test_metrics.skill_vs_persistence * 100).toFixed(1)}%`}/>
             <DetailRow label="Horizonte predicho" value={`${model?.horizon_hours ?? "—"} horas`}/>
             <DetailRow label="Política de parada" value={latestJob.status === "SUCCEEDED" && history.length < epochs ? "Early stopping" : "Límite de épocas / ejecución"}/>
           </dl></div>
@@ -265,7 +267,7 @@ export function ModelLab() {
         </div></section>
       </section>
     </>}
-    <p className="classroom-note">Los datos son sintéticos para una demostración de software. Las métricas no representan desempeño orbital real.</p>
+    <p className="classroom-note">La demo local usa un dataset sintético con movimiento medio coherente con la ley de Kepler y una aproximación de arrastre atmosférico. Las métricas ilustran el método; no representan desempeño sobre datos orbitales observados.</p>
   </div>;
 }
 
@@ -383,12 +385,13 @@ function EvaluationPanel({ model }: { model: ModelVersion }) {
     { label: "Prueba", metrics: model.test_metrics, color: "#a9d56a" },
   ];
   const max = Math.max(0, ...splits.map(({ metrics }) => metrics.mae ?? 0), ...splits.map(({ metrics }) => metrics.rmse ?? 0)) || 1;
-  return <section className="training-evaluation-panel"><header><div><span>RESULTADO DEL MODELO FINAL</span><h3>Comparación de entrenamiento, validación y prueba</h3><p>Métricas calculadas después de restaurar la mejor época.</p></div></header>
+  return <section className="training-evaluation-panel"><header><div><span>RESULTADO DEL MODELO FINAL</span><h3>Comparación de entrenamiento, validación y prueba</h3><p>Las fechas de prueba son posteriores a las de entrenamiento. La mejora compara el MAE de la red con la referencia de cambio cero.</p></div></header>
     <div className="training-evaluation-grid">{splits.map(({ label, metrics, color }) => <article className="training-split-card" key={label}>
       <h4>{label}</h4><MetricBar label="MAE" value={metrics.mae} max={max} color={color}/><MetricBar label="RMSE" value={metrics.rmse} max={max} color={color}/>
       <div className="training-r2"><span>R²</span><strong>{formatMetric(metrics.r2)}</strong><small>{interpretR2(metrics.r2)}</small></div>
       <footer>{metrics.sample_count ?? "—"} muestras evaluadas</footer>
     </article>)}</div>
+    <p className="training-baseline-result">Referencia de persistencia · prueba MAE: <strong>{formatMetric(model.test_metrics.persistence_baseline?.mae)} km</strong> · Skill de la red: <strong>{model.test_metrics.skill_vs_persistence == null ? "—" : `${(model.test_metrics.skill_vs_persistence * 100).toFixed(1)}%`}</strong>. Un skill negativo indica que la red fue menos precisa que predecir Δa = 0.</p>
   </section>;
 }
 function MetricBar({ label, value, max, color }: { label: string; value?: number | null; max: number; color: string }) {
