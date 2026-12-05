@@ -553,6 +553,20 @@ a { color: inherit; text-decoration: none; }
 .classroom-step small { color: var(--ink-soft); font-size: 17px; line-height: 1.4; }
 .classroom-step-arrow { margin-left: auto; color: #4d8264; font-size: 28px; }
 .classroom-command, .classroom-status-card, .classroom-prediction-panel, .classroom-history { margin-top: 22px; padding: clamp(22px, 3vw, 36px); border: 1px solid var(--line-strong); border-radius: 14px; background: var(--surface); box-shadow: 0 8px 24px rgba(23,47,39,.05); }
+.training-launch-card { display: grid; gap: 16px; margin-top: 22px; padding: clamp(22px, 3vw, 32px); border: 1px solid #cddfc8; border-radius: 14px; background: linear-gradient(145deg, #f6faf1, #fff); box-shadow: 0 8px 24px rgba(23,47,39,.05); }
+.training-launch-card h2 { margin: 6px 0; color: #244b37; font-size: clamp(23px, 3vw, 29px); }
+.training-launch-card > div:first-child > p { margin: 0; color: #65786b; font-size: 17px; line-height: 1.5; }
+.training-launch-card form { display: grid; gap: 13px; }
+.training-launch-card form > label { display: grid; gap: 7px; color: #365a43; font-weight: 700; }
+.training-launch-card select { width: 100%; min-height: 50px; padding: 8px 12px; border: 1px solid #9aafa0; border-radius: 8px; color: #213d2e; background: #fff; font: inherit; }
+.training-launch-card .classroom-predict-button { justify-self: start; width: auto; min-width: 280px; margin-top: 0; }
+.training-selected-dataset { margin: 0; color: #6a7c70; font-size: 14px; line-height: 1.5; }
+.training-profile-note { padding: 13px 15px; border-left: 4px solid #82a95b; border-radius: 5px; color: #526a58; background: #eef4e8; font-size: 15px; line-height: 1.5; }
+.training-profile-note strong { color: #31563d; }
+.training-empty-datasets { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; color: #65786b; }
+.training-empty-datasets p { margin: 0; }
+.training-empty-datasets a { color: #1b6349; font-weight: 800; text-underline-offset: 3px; }
+.training-launch-notice { margin: 0; color: #276140; font-size: 16px; font-weight: 700; }
 .classroom-command h2, .classroom-status-card h2, .classroom-history h2, .classroom-model-summary h2 { margin: 0 0 10px; color: var(--ink); font-size: 27px; line-height: 1.25; }
 .classroom-command p, .classroom-status-card p, .classroom-model-summary p, .classroom-history p { margin: 0 0 18px; color: var(--ink-soft); font-size: 18px; line-height: 1.55; }
 .classroom-command code, .classroom-status-card code { display: block; overflow-wrap: anywhere; padding: 17px 20px; border-radius: 9px; color: #eff8ed; background: var(--forest-deep); font: 700 18px/1.4 ui-monospace, monospace; }
@@ -729,6 +743,8 @@ button, input, select, textarea { font-size: max(16px, 1em); }
 .network-feature-list ul { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 0; padding: 0; list-style: none; }
 .network-feature-list li { display: inline-flex; align-items: center; gap: 7px; padding: 6px 9px; border: 1px solid #344c5b; border-radius: 7px; color: #cbd8d9; background: #132634; font-size: 13px; }
 .network-feature-list li span { color: #61d2e4; font: 700 12px ui-monospace, monospace; }
+.behind-planet-marker > circle:first-child { transform-box: fill-box; transform-origin: center; animation: behind-planet-pulse 1.6s ease-in-out infinite; }
+@keyframes behind-planet-pulse { 50% { transform: scale(1.24); opacity: .55; } }
 .training-detail-card { min-width: 0; padding: 17px; border: 1px solid #304454; border-radius: 11px; background: #101f2c; }
 .training-detail-card h3 { margin: 0 0 12px; color: #f0f5f2; font-size: 19px; }
 .training-detail-card dl { display: grid; gap: 9px; margin: 0; }
@@ -778,6 +794,7 @@ button, input, select, textarea { font-size: max(16px, 1em); }
 
 @media (max-width: 760px) {
   .classroom-steps, .classroom-input-grid, .classroom-metrics, .classroom-training-stats, .classroom-evaluation-chart { grid-template-columns: 1fr; }
+  .training-launch-card .classroom-predict-button { width: 100%; min-width: 0; }
   .prediction-model-choices, .prediction-training-summary-grid { grid-template-columns: 1fr; }
   .orbital-trajectory-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .orbital-live-layout { grid-template-columns: 1fr; }

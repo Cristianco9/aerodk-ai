@@ -16,10 +16,11 @@ type RegressionMetrics = { mae?: number | null; rmse?: number | null; r2?: numbe
 type TrainingJob = {
   public_id: string;
   name: string;
+  dataset_id: number;
   status: JobStatus;
   dataset_rows: number;
   feature_set: string;
-  configuration: { epochs?: number; batch_size?: number; patience?: number; learning_rate?: number; seed?: number };
+  configuration: { epochs?: number; batch_size?: number; patience?: number; learning_rate?: number; seed?: number; optimizer?: string; weight_decay?: number; gradient_clip_norm?: number };
   epoch_history: EpochMetric[];
   model_version_id: number | null;
   error_message: string;
@@ -27,6 +28,8 @@ type TrainingJob = {
   started_at: string | null;
   finished_at: string | null;
 };
+type Dataset = { id: number; name: string; description: string; row_count: number; horizon_hours: number; source: string; status: string };
+type DatasetPage = { count: number; results: Dataset[] };
 type ModelVersion = {
   id: number;
   horizon_hours: number;
@@ -52,9 +55,15 @@ const CHART_MODES: { id: ChartMode; label: string }[] = [
 export function ModelLab() {
   const [jobs, setJobs] = useState<TrainingJob[]>([]);
   const [models, setModels] = useState<ModelVersion[]>([]);
+  const [datasets, setDatasets] = useState<Dataset[]>([]);
+  const [datasetsLoading, setDatasetsLoading] = useState(true);
+  const [datasetError, setDatasetError] = useState<string | null>(null);
+  const [selectedDatasetId, setSelectedDatasetId] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [trainingNotice, setTrainingNotice] = useState<string | null>(null);
+  const [startingTraining, setStartingTraining] = useState(false);
 
   const refresh = useCallback(async (signal?: AbortSignal) => {
     try {
@@ -76,19 +85,53 @@ export function ModelLab() {
     }
   }, []);
 
+  const loadDatasets = useCallback(async (signal?: AbortSignal) => {
+    setDatasetsLoading(true);
+    try {
+      const pageSize = 100;
+      const firstResponse = await fetch(`/api/datasets?page=1&page_size=${pageSize}`, { cache: "no-store", signal });
+      if (firstResponse.status === 401) return window.location.assign("/login");
+      if (!firstResponse.ok) throw new Error("No se pudieron cargar los datasets validados.");
+      const firstBody = await firstResponse.json() as DatasetPage | Dataset[];
+      const firstPage = Array.isArray(firstBody) ? { count: firstBody.length, results: firstBody } : firstBody;
+      const allDatasets = [...firstPage.results];
+      const pageCount = Math.ceil(firstPage.count / pageSize);
+      for (let page = 2; page <= pageCount; page += 1) {
+        const response = await fetch(`/api/datasets?page=${page}&page_size=${pageSize}`, { cache: "no-store", signal });
+        if (response.status === 401) return window.location.assign("/login");
+        if (!response.ok) throw new Error("No se pudieron cargar todas las páginas de datasets.");
+        const body = await response.json() as DatasetPage | Dataset[];
+        allDatasets.push(...(Array.isArray(body) ? body : body.results));
+      }
+      setDatasets(allDatasets);
+      setDatasetError(null);
+    } catch (cause) {
+      if (cause instanceof DOMException && cause.name === "AbortError") return;
+      setDatasetError(cause instanceof Error ? cause.message : "No se pudieron cargar los datasets.");
+    } finally {
+      setDatasetsLoading(false);
+    }
+  }, []);
+
   useEffect(() => {
     const controller = new AbortController();
     void refresh(controller.signal);
+    void loadDatasets(controller.signal);
     const timer = window.setInterval(() => void refresh(), 1800);
     return () => { controller.abort(); window.clearInterval(timer); };
-  }, [refresh]);
+  }, [refresh, loadDatasets]);
 
   const latestJob = jobs[0] ?? null;
+  useEffect(() => {
+    if (selectedDatasetId !== null || !datasets.length) return;
+    setSelectedDatasetId(latestJob?.dataset_id ?? datasets[0].id);
+  }, [datasets, latestJob?.dataset_id, selectedDatasetId]);
   const model = useMemo(
     () => latestJob?.model_version_id ? models.find((item) => item.id === latestJob.model_version_id) ?? null : null,
     [latestJob, models],
   );
   const isActive = latestJob ? ACTIVE.includes(latestJob.status) : false;
+  const hasActiveTraining = jobs.some((job) => ACTIVE.includes(job.status));
   const epochs = latestJob?.configuration.epochs ?? 0;
   const history = latestJob?.epoch_history ?? [];
   const bestEpoch = history.reduce<EpochMetric | null>(
@@ -106,7 +149,7 @@ export function ModelLab() {
   const defaultInputSize = latestJob?.feature_set === "orbital_only" ? 8 : 10;
   const layerSizes = model?.architecture.input_size
     ? [model.architecture.input_size, ...(model.architecture.hidden_sizes ?? []), model.architecture.output_size ?? 1]
-    : latestJob ? [defaultInputSize, 32, 16, 1] : [];
+    : latestJob ? [defaultInputSize, 64, 64, 32, 16, 1] : [];
   const featureNames = Array.isArray(model?.preprocessing.feature_names)
     ? model.preprocessing.feature_names.filter((name): name is string => typeof name === "string")
     : latestJob?.feature_set === "orbital_only"
@@ -115,21 +158,61 @@ export function ModelLab() {
   const parameterCount = layerSizes.length > 1
     ? layerSizes.slice(0, -1).reduce((sum, size, index) => sum + (size + 1) * layerSizes[index + 1], 0)
     : null;
+  const selectedDataset = datasets.find((dataset) => dataset.id === selectedDatasetId) ?? null;
+  const trainedDataset = latestJob ? datasets.find((dataset) => dataset.id === latestJob.dataset_id) ?? null : null;
+
+  async function startTraining(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!selectedDataset) return setError("Selecciona un dataset validado para entrenar.");
+    if (hasActiveTraining) return setError("Espera a que terminen los entrenamientos actuales antes de iniciar otro.");
+    setError(null);
+    setTrainingNotice(null);
+    setStartingTraining(true);
+    try {
+      const response = await fetch("/api/training-jobs", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ dataset: selectedDataset.id, name: "AeroDK MLP", feature_set: "full", seed: 42, epochs: 240, batch_size: 64, patience: 30, learning_rate: 0.0005 }),
+        cache: "no-store",
+      });
+      if (response.status === 401) return window.location.assign("/login");
+      const body = await response.json().catch(() => null) as TrainingJob | { detail?: string; error?: { message?: string } } | null;
+      if (!response.ok) throw new Error(body && "detail" in body ? body.detail : body && "error" in body ? body.error?.message : "No se pudo iniciar el entrenamiento.");
+      const createdJob = body as TrainingJob;
+      setJobs((current) => [createdJob, ...current.filter((job) => job.public_id !== createdJob.public_id)]);
+      setTrainingNotice(`Entrenamiento iniciado con “${selectedDataset.name}” (${selectedDataset.row_count.toLocaleString("es-CO")} registros).`);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "No se pudo iniciar el entrenamiento.");
+    } finally {
+      setStartingTraining(false);
+    }
+  }
 
   return <div className="dashboard-content classroom-page">
-    <div className="page-heading"><div><span className="form-kicker">DEMO DE AULA</span><h1>Entrenamiento</h1><p>Observa cómo aprende la red neuronal, época por época.</p></div><button className="classroom-refresh" type="button" onClick={() => { setRefreshing(true); void refresh(); }} disabled={refreshing}>{refreshing ? "Actualizando…" : "Actualizar"}</button></div>
+    <div className="page-heading"><div><span className="form-kicker">DEMO DE AULA</span><h1>Entrenamiento</h1><p>Elige un dataset, inicia la corrida y sigue cómo aprende la red, época por época.</p></div><button className="classroom-refresh" type="button" onClick={() => { setRefreshing(true); void refresh(); void loadDatasets(); }} disabled={refreshing || datasetsLoading}>{refreshing || datasetsLoading ? "Actualizando…" : "Actualizar"}</button></div>
     {error && <div className="classroom-error" role="alert">{error} <button type="button" onClick={() => void refresh()}>Reintentar</button></div>}
     {loading && !latestJob && <section className="classroom-status-card" role="status">Buscando el estado…</section>}
-    {!loading && !latestJob && <section className="classroom-status-card"><span className="classroom-status-label">AÚN NO INICIADO</span><h2>Inicia la demo con un comando</h2><p>El sistema prepara los datos de ejemplo. No tienes que cargar archivos.</p><code>scripts/classroom-demo.sh</code></section>}
+    {!loading && <section className="training-launch-card" aria-labelledby="training-launch-title">
+      <div><span className="classroom-status-label">NUEVO ENTRENAMIENTO</span><h2 id="training-launch-title">Elige los datos con los que aprenderá la red</h2><p>El observatorio seguirá esta corrida y mostrará sus épocas, tiempos, gradientes y métricas.</p></div>
+      {datasetsLoading ? <p className="training-selected-dataset">Cargando la lista completa de datasets…</p> : datasetError ? <div className="classroom-error" role="alert">{datasetError} <button type="button" onClick={() => void loadDatasets()}>Reintentar</button></div> : datasets.length > 0 ? <form onSubmit={startTraining}>
+        <label><span>Dataset de entrenamiento</span><select value={selectedDatasetId ?? ""} onChange={(event) => setSelectedDatasetId(Number(event.target.value))} required>
+          {datasets.map((dataset) => <option key={dataset.id} value={dataset.id}>{dataset.name} · {dataset.row_count.toLocaleString("es-CO")} registros · {dataset.horizon_hours} h</option>)}
+        </select></label>
+        {selectedDataset && <p className="training-selected-dataset">{selectedDataset.description || selectedDataset.source || "Dataset validado"} · {selectedDataset.source || "Fuente no indicada"}</p>}
+        <div className="training-profile-note"><strong>Perfil robusto:</strong> red densa 64 → 64 → 32 → 16 → 1, Adam, regularización L2, recorte de gradiente, 240 épocas máximas y parada temprana según validación.</div>
+        <button className="classroom-predict-button" type="submit" disabled={startingTraining || hasActiveTraining}>{startingTraining ? "Enviando a entrenamiento…" : hasActiveTraining ? "Entrenamiento en curso…" : "Entrenar con este dataset"}</button>
+      </form> : <div className="training-empty-datasets"><p>Aún no hay datasets validados disponibles.</p><Link href="/datasets">Agregar o revisar datasets</Link></div>}
+      {trainingNotice && <p className="training-launch-notice" role="status">{trainingNotice}</p>}
+    </section>}
     {latestJob && <>
       <section className={`classroom-status-card${isActive ? " is-running" : ""}`} aria-live="polite">
         <span className={`classroom-status-label status-${latestJob.status.toLowerCase()}`}>{STATUS_LABEL[latestJob.status]}</span>
         <h2>{latestJob.status === "SUCCEEDED" ? "La red ya está lista" : latestJob.status === "FAILED" ? "El entrenamiento tuvo un problema" : "La red neuronal se está preparando"}</h2>
-        <p>{latestJob.status === "SUCCEEDED" ? "El modelo quedó activado para probar una predicción." : isActive ? "Esta pantalla se actualiza mientras el modelo aprende." : latestJob.error_message || "Puedes volver a esta pantalla para consultar el resultado."}</p>
+        <p>{latestJob.status === "SUCCEEDED" ? `Modelo entrenado con ${trainedDataset?.name ?? "el dataset seleccionado"}.` : isActive ? "Esta pantalla se actualiza mientras el modelo aprende." : latestJob.error_message || "Puedes volver a esta pantalla para consultar el resultado."}</p>
         <div className="classroom-progress" aria-label={`Épocas completadas: ${history.length} de ${epochs}`}><span className={isActive ? "progress-active" : latestJob.status === "SUCCEEDED" ? "progress-done" : ""} style={{ width: `${progress}%` }} /></div>
         {epochs > 0 && <p className="classroom-epoch-count">Épocas: <strong>{history.length} / {epochs}</strong> · Época actual: <strong>{currentEpoch?.epoch ?? 0}</strong> · Registros: <strong>{latestJob.dataset_rows}</strong></p>}
-        {latestJob.status === "SUCCEEDED" && model?.is_active && <Link className="classroom-primary-link" href="/predictions">Ir a Predicción</Link>}
-        {latestJob.status === "SUCCEEDED" && !model?.is_active && <p className="classroom-warning">El entrenamiento terminó, pero no hay un modelo activo todavía. Ejecuta de nuevo el comando de demo.</p>}
+        {latestJob.status === "SUCCEEDED" && model && <Link className="classroom-primary-link" href="/predictions">Ir a Predicción</Link>}
+        {latestJob.status === "SUCCEEDED" && !model && <p className="classroom-warning">El entrenamiento terminó; actualiza la página para cargar la versión del modelo.</p>}
         {latestJob.status === "FAILED" && <p className="classroom-warning">Revisa que el servicio de entrenamiento esté encendido: <code>docker compose ps</code></p>}
         <p className="classroom-time">Inicio: {latestJob.started_at ? formatTime(latestJob.started_at) : "En espera"} · Última actualización: {formatTime(latestJob.created_at)}</p>
       </section>
@@ -155,10 +238,14 @@ export function ModelLab() {
             <DetailRow label="Capas ocultas" value={String(model?.architecture.hidden_sizes?.length ?? 2)}/>
             <DetailRow label="Parámetros entrenables" value={parameterCount?.toLocaleString("es-CO") ?? "—"}/>
             <DetailRow label="Función de pérdida" value="Error cuadrático medio (MSE)"/>
-            <DetailRow label="Optimizador" value="Descenso de gradiente mini-lote"/>
+            <DetailRow label="Optimizador" value={String(latestJob.configuration.optimizer ?? "Adam")}/>
+            <DetailRow label="Regularización L2" value={formatScientific(latestJob.configuration.weight_decay ?? 0.0001)}/>
+            <DetailRow label="Recorte de gradiente" value={`${latestJob.configuration.gradient_clip_norm ?? 1.0} norma máxima`}/>
             <DetailRow label="Selección final" value={bestEpoch ? `Mejor validación en época ${bestEpoch.epoch}` : "En progreso"}/>
           </dl></div>
           <div className="training-detail-card"><h3>Datos y particiones</h3><dl>
+            <DetailRow label="Dataset de esta corrida" value={trainedDataset?.name ?? `Dataset #${latestJob.dataset_id}`}/>
+            <DetailRow label="Fuente" value={trainedDataset?.source || "No especificada"}/>
             <DetailRow label="Registros totales" value={String(latestJob.dataset_rows)}/>
             <DetailRow label="Entrenamiento" value={`${model?.training_metrics.sample_count ?? "—"} muestras`}/>
             <DetailRow label="Validación" value={`${model?.validation_metrics.sample_count ?? "—"} muestras`}/>
