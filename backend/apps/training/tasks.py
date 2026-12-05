@@ -52,7 +52,8 @@ def run_training_job(self, job_id: int) -> dict:
         if table.horizon_hours != job.dataset.horizon_hours:
             raise ValueError("Dataset horizon does not match its validated upload metadata.")
         prepared = prepare_dataset(table, seed=job.configuration["seed"], feature_set=job.feature_set)
-        model = MLPRegressor(input_size=len(prepared.feature_names), seed=job.configuration["seed"])
+        hidden_sizes = (64, 64, 32, 16)
+        model = MLPRegressor(input_size=len(prepared.feature_names), hidden_sizes=hidden_sizes, seed=job.configuration["seed"])
         with tempfile.TemporaryDirectory(prefix=f"aerodk-job-{job.public_id}-") as temporary_directory:
             checkpoint = f"{temporary_directory}/model.npz"
             trainer = MLPTrainer(
@@ -60,6 +61,8 @@ def run_training_job(self, job_id: int) -> dict:
                 batch_size=job.configuration["batch_size"],
                 epochs=job.configuration["epochs"],
                 patience=job.configuration["patience"],
+                weight_decay=job.configuration.get("weight_decay", 1e-4),
+                gradient_clip_norm=job.configuration.get("gradient_clip_norm", 1.0),
                 seed=job.configuration["seed"],
                 checkpoint_path=checkpoint,
             )
@@ -131,7 +134,7 @@ def run_training_job(self, job_id: int) -> dict:
                     dataset_fingerprint=dataset_fingerprint(table),
                     horizon_hours=current.dataset.horizon_hours,
                     feature_set=current.feature_set,
-                    architecture={"input_size": len(prepared.feature_names), "hidden_sizes": [32, 16], "output_size": 1},
+                    architecture={"input_size": len(prepared.feature_names), "hidden_sizes": list(hidden_sizes), "output_size": 1},
                     preprocessing={
                         "feature_names": list(prepared.feature_names),
                         "mean": [float(value) for value in prepared.scaler.mean],

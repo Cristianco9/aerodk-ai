@@ -558,7 +558,13 @@ paths:
       tags: [Training jobs]
       operationId: createTrainingJob
       summary: Queue a bounded model training job
-      description: Dataset must be validated and owned by the caller. Quota is 5 submissions per hour; worker queue capacity may also reject submission.
+      description: >-
+        Dataset must be validated and owned by the caller. Training uses a deep
+        64-64-32-16 ReLU MLP, Adam, L2 weight decay, global gradient clipping,
+        shuffled mini-batches, validation-based checkpoint selection and early
+        stopping. A successfully trained version becomes the recommended active
+        version. Quota is 5 submissions per hour; worker queue capacity may also
+        reject submission.
       requestBody:
         required: true
         content:
@@ -898,7 +904,17 @@ components:
         name: {type: string}
         dataset_id: {type: integer}
         feature_set: {type: string, enum: [full, orbital_only]}
-        configuration: {type: object, additionalProperties: true}
+        configuration:
+          type: object
+          properties:
+            optimizer: {type: string, const: Adam}
+            weight_decay: {type: number}
+            gradient_clip_norm: {type: number}
+            epochs: {type: integer}
+            batch_size: {type: integer}
+            patience: {type: integer}
+            learning_rate: {type: number}
+          additionalProperties: true
         status: {type: string, enum: [QUEUED, RUNNING, CANCEL_REQUESTED, CANCELLED, SUCCEEDED, FAILED]}
         model_version_id: {type: [integer, 'null']}
         error_message: {type: string}

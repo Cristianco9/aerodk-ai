@@ -32,7 +32,7 @@ class TrainingResult:
 
 
 class MLPTrainer:
-    """Train with shuffled mini-batches and restore the best validation epoch."""
+    """Train with Adam, L2 regularization, clipped gradients and early stopping."""
 
     def __init__(
         self,
@@ -41,6 +41,8 @@ class MLPTrainer:
         epochs: int = 200,
         patience: int = 20,
         min_delta: float = 0.0,
+        weight_decay: float = 1e-4,
+        gradient_clip_norm: float = 1.0,
         seed: int = 42,
         checkpoint_path: str | Path | None = None,
     ) -> None:
@@ -50,11 +52,17 @@ class MLPTrainer:
             raise ValueError("batch_size, epochs, and patience must be positive.")
         if not np.isfinite(min_delta) or min_delta < 0:
             raise ValueError("min_delta must be finite and non-negative.")
+        if not np.isfinite(weight_decay) or weight_decay < 0:
+            raise ValueError("weight_decay must be finite and non-negative.")
+        if not np.isfinite(gradient_clip_norm) or gradient_clip_norm <= 0:
+            raise ValueError("gradient_clip_norm must be finite and positive.")
         self.learning_rate = float(learning_rate)
         self.batch_size = int(batch_size)
         self.epochs = int(epochs)
         self.patience = int(patience)
         self.min_delta = float(min_delta)
+        self.weight_decay = float(weight_decay)
+        self.gradient_clip_norm = float(gradient_clip_norm)
         self.seed = int(seed)
         self.checkpoint_path = Path(checkpoint_path) if checkpoint_path is not None else None
 
@@ -80,6 +88,9 @@ class MLPTrainer:
         history = []
         stopped_early = False
         cancelled = False
+        first_moments = {name: np.zeros_like(value) for name, value in model.parameters.items()}
+        second_moments = {name: np.zeros_like(value) for name, value in model.parameters.items()}
+        optimizer_step = 0
 
         for epoch in range(1, self.epochs + 1):
             epoch_started = perf_counter()
@@ -91,8 +102,19 @@ class MLPTrainer:
                 batch_indices = indices[start : start + self.batch_size]
                 batch_loss, gradients = model.loss_and_gradients(train_x[batch_indices], train_y[batch_indices])
                 for name, gradient in gradients.items():
-                    model.parameters[name] -= self.learning_rate * gradient
-                gradient_norm_sum += float(np.sqrt(sum(np.sum(np.square(gradient)) for gradient in gradients.values())))
+                    if name.startswith("W") and self.weight_decay:
+                        gradient += self.weight_decay * model.parameters[name]
+                gradient_norm = float(np.sqrt(sum(np.sum(np.square(gradient)) for gradient in gradients.values())))
+                gradient_norm_sum += gradient_norm
+                clipping_scale = min(1.0, self.gradient_clip_norm / max(gradient_norm, 1e-12))
+                optimizer_step += 1
+                for name, gradient in gradients.items():
+                    clipped = gradient * clipping_scale
+                    first_moments[name] = 0.9 * first_moments[name] + 0.1 * clipped
+                    second_moments[name] = 0.999 * second_moments[name] + 0.001 * np.square(clipped)
+                    corrected_first = first_moments[name] / (1 - 0.9 ** optimizer_step)
+                    corrected_second = second_moments[name] / (1 - 0.999 ** optimizer_step)
+                    model.parameters[name] -= self.learning_rate * corrected_first / (np.sqrt(corrected_second) + 1e-8)
                 batch_count += 1
                 weighted_loss += batch_loss * len(batch_indices)
 

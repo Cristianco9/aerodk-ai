@@ -64,7 +64,13 @@ class TrainingJobViewSet(viewsets.GenericViewSet):
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         values = serializer.validated_data
-        configuration = {key: values[key] for key in ("seed", "epochs", "batch_size", "patience", "learning_rate")}
+        configuration = {
+            **{key: values[key] for key in ("seed", "epochs", "batch_size", "patience", "learning_rate")},
+            "optimizer": "Adam",
+            "weight_decay": 1e-4,
+            "gradient_clip_norm": 1.0,
+            "activate_on_success": True,
+        }
         try:
             job = create_training_job(
                 owner=request.user,

@@ -12,13 +12,13 @@ class MLPRegressor:
     """Dense ReLU network with a linear output and manually computed gradients.
 
     Parameters use row-major batches: features are ``(samples, input_size)``.
-    The default topology matches the initial AeroDK model contract, 10→32→16→1.
+    The default topology is a compact deep regressor, 10→64→64→32→16→1.
     """
 
     def __init__(
         self,
         input_size: int = 10,
-        hidden_sizes: tuple[int, ...] = (32, 16),
+        hidden_sizes: tuple[int, ...] = (64, 64, 32, 16),
         output_size: int = 1,
         seed: int = 42,
     ) -> None:
