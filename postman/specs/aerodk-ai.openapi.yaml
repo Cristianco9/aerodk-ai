@@ -561,10 +561,13 @@ paths:
       description: >-
         Dataset must be validated and owned by the caller. Training uses a deep
         64-64-32-16 ReLU MLP, Adam, L2 weight decay, global gradient clipping,
-        shuffled mini-batches, validation-based checkpoint selection and early
-        stopping. A successfully trained version becomes the recommended active
-        version. Quota is 5 submissions per hour; worker queue capacity may also
-        reject submission.
+        shuffled mini-batches, chronological train/validation/test partitions
+        with the target horizon purged at split boundaries, validation-based
+        checkpoint selection and early stopping. Test metrics include a
+        zero-change persistence baseline and skill versus that baseline. A
+        successfully trained version becomes the recommended active version.
+        Quota is 5 submissions per hour; worker queue capacity may also reject
+        submission.
       requestBody:
         required: true
         content:
@@ -910,6 +913,7 @@ components:
             optimizer: {type: string, const: Adam}
             weight_decay: {type: number}
             gradient_clip_norm: {type: number}
+            validation_strategy: {type: string, const: chronological_with_horizon_purge}
             epochs: {type: integer}
             batch_size: {type: integer}
             patience: {type: integer}

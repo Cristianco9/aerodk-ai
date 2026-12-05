@@ -11,8 +11,8 @@ from django.db import transaction
 from django.db.models import Max
 from django.utils import timezone
 
-from aerodecay.data import load_dataset_csv, prepare_dataset
-from aerodecay.evaluation import evaluate_regression
+from aerodecay.data import load_dataset_csv, prepare_chronological_dataset
+from aerodecay.evaluation import evaluate_regression, persistence_predictions
 from aerodecay.experiments.ablation import dataset_fingerprint
 from aerodecay.neural_network import MLPRegressor, MLPTrainer
 from apps.audit.services import record_event
@@ -51,7 +51,7 @@ def run_training_job(self, job_id: int) -> dict:
         table = load_dataset_csv(job.dataset.uploaded_file.path)
         if table.horizon_hours != job.dataset.horizon_hours:
             raise ValueError("Dataset horizon does not match its validated upload metadata.")
-        prepared = prepare_dataset(table, seed=job.configuration["seed"], feature_set=job.feature_set)
+        prepared = prepare_chronological_dataset(table, feature_set=job.feature_set)
         hidden_sizes = (64, 64, 32, 16)
         model = MLPRegressor(input_size=len(prepared.feature_names), hidden_sizes=hidden_sizes, seed=job.configuration["seed"])
         with tempfile.TemporaryDirectory(prefix=f"aerodk-job-{job.public_id}-") as temporary_directory:
@@ -106,6 +106,17 @@ def run_training_job(self, job_id: int) -> dict:
                 model.predict(prepared.x_test),
                 prepared.satellite_ids["test"],
             )
+            persistence_report = evaluate_regression(
+                prepared.y_test,
+                persistence_predictions(len(prepared.y_test)),
+            )
+            test_metrics = _clean_metrics(test_report.metrics)
+            baseline_metrics = _clean_metrics(persistence_report.metrics)
+            test_metrics["persistence_baseline"] = baseline_metrics
+            test_metrics["skill_vs_persistence"] = (
+                1 - test_report.metrics.mae / persistence_report.metrics.mae
+                if persistence_report.metrics.mae > 0 else None
+            )
             if _cancellation_requested(job.pk):
                 TrainingJob.objects.filter(pk=job.pk, status=TrainingJob.Status.CANCEL_REQUESTED).update(
                     status=TrainingJob.Status.CANCELLED,
@@ -143,7 +154,7 @@ def run_training_job(self, job_id: int) -> dict:
                     training_config=current.configuration,
                     training_metrics=_clean_metrics(train_report.metrics),
                     validation_metrics=_clean_metrics(validation_report.metrics),
-                    test_metrics=_clean_metrics(test_report.metrics),
+                    test_metrics=test_metrics,
                     artifact=artifact,
                 )
                 if current.configuration.get("activate_on_success") is True:

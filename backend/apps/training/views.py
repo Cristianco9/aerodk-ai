@@ -69,6 +69,7 @@ class TrainingJobViewSet(viewsets.GenericViewSet):
             "optimizer": "Adam",
             "weight_decay": 1e-4,
             "gradient_clip_norm": 1.0,
+            "validation_strategy": "chronological_with_horizon_purge",
             "activate_on_success": True,
         }
         try:
