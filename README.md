@@ -1,64 +1,174 @@
 # AeroDK AI
 
-AeroDK AI is a modular aerospace analytics platform. The repository separates the Django API (`backend/`), the web client (`frontend/`), and scientific computing (`ml/`).
+Aplicación web educativa para explorar el entrenamiento de una red neuronal y estimar cambios en el semieje mayor de una órbita. Incluye un observatorio de entrenamiento, selección de datasets y modelos, telemetría orbital simulada y una visualización de trayectoria.
 
-The complete versioned API contract is maintained in [OpenAPI 3.1](postman/specs/aerodk-ai.openapi.yaml).
+> **Alcance:** la demo de aula genera datos sintéticos con una aproximación de arrastre y usa relaciones orbitales simplificadas. La red predice Δa; la trayectoria y sus valores derivados son educativos, no efemérides ni predicciones operacionales.
 
-Major service-boundary and technology choices are recorded in the [architecture decision records](docs/architecture/decisions/README.md).
+## Recorrido por la aplicación
 
-## Development foundation
+1. Inicia el proyecto y entra con tu cuenta local.
+2. En **Entrenamiento**, elige un dataset y comienza una corrida, o usa el dataset sintético incluido en la demo.
+3. Revisa las épocas, pérdida, gradientes, arquitectura, tiempos, particiones temporales y la comparación frente a una referencia de cambio cero.
+4. En **Predicción**, selecciona el dataset y la versión del modelo, define las variables orbitales y ejecuta el cálculo.
+5. Examina el cambio estimado, la trayectoria, la telemetría y las tablas de valores derivados.
 
-The Compose stack runs Django 5.2 on Python 3.13, PostgreSQL 17, Redis, a Celery worker, and the Next.js web client. PostgreSQL data persists in the `postgres_data` volume. The backend waits for PostgreSQL health, applies Django migrations, and exposes `/health/`, which returns HTTP 200 only when the database can answer a query.
+## Capturas de pantalla
 
-Start the application stack with:
+### Inicio
 
-```sh
-docker compose up --build -d
+![Inicio de AeroDK AI con accesos a entrenamiento y predicción](docs/images/inicio.png)
+
+### Selección de datos y estado del entrenamiento
+
+![Pantalla de entrenamiento con selector de dataset y estado de la corrida](docs/images/entrenamiento.png)
+
+### Observatorio de entrenamiento
+
+![Red neuronal y curvas de aprendizaje y validación](docs/images/observatorio-entrenamiento.png)
+
+### Trayectoria y telemetría orbital
+
+![Visualización orbital con la posición simulada y la telemetría del satélite](docs/images/trayectoria-orbital.png)
+
+## Requisitos
+
+- Docker Desktop con Docker Compose v2.
+- Git.
+- Puertos locales `3000` y `8000` disponibles.
+
+El proyecto está preparado para ejecutarse localmente. No necesitas configurar claves de servicios externos ni cargar un dataset para probar la demo. No uses los valores locales de Compose como configuración de producción.
+
+## Instalación paso a paso
+
+### 1. Clona el repositorio
+
+```bash
+git clone <URL_DEL_REPOSITORIO>
+cd aerodk-ai
 ```
 
-Check service health and the API endpoint:
+### 2. Inicia los servicios
 
-```sh
+No hace falta crear un archivo `.env` para la instalación de aula: Compose usa valores locales predeterminados.
+
+```bash
+docker compose up --build -d --wait
+```
+
+Esto inicia la aplicación web, la API de Django, PostgreSQL, Redis y el worker que ejecuta los entrenamientos.
+
+### 3. Comprueba que estén disponibles
+
+```bash
 docker compose ps
 curl http://127.0.0.1:8000/health/
 ```
 
-The endpoint responds with `{"status":"ok","database":"ok"}` when both Django and PostgreSQL are available. To stop services while preserving the database volume, run `docker compose down`. To remove the local database too, run `docker compose down -v`.
+La API responde `{"status":"ok","database":"ok"}` cuando Django puede consultar la base de datos. La interfaz está en [http://localhost:3000](http://localhost:3000).
 
-The base Compose stack uses local-only development defaults. For customized local settings, copy `.env.example` to `.env`. Do not use those defaults or Django's development server for a shared deployment. A separate production runtime profile uses a non-root Gunicorn backend image and requires explicit secrets; it expects a TLS reverse proxy in front of loopback-bound app ports. See [the production runbook](docs/deployment/production.md) before using it. Environment files are excluded from Git; only the example templates are tracked.
+### 4. Crea una cuenta administradora local
 
-Pull requests run Django and ML tests, frontend type checks and builds, dependency vulnerability scans, Compose validation, and Docker image builds. See [the CI guide](docs/development/continuous-integration.md) for the workflow and local commands.
+Si aún no tienes un superusuario local, crea uno para iniciar corridas de entrenamiento y preparar la demo:
 
-The frontend is available at <http://localhost:3000>. It includes secure account flows, a live workspace overview with catalog, data, model, and prediction totals, recent training and prediction activity, searchable satellite and science data explorers, private dataset management, the model laboratory for queued training jobs and registered versions, and a Prediction Center for owner-scoped inference. Frontend setup and its browser-to-Django authentication boundary are described in [frontend/README.md](frontend/README.md).
+```bash
+docker compose exec backend python manage.py createsuperuser
+```
 
-## Private dataset uploads
+Sigue las preguntas de la terminal y luego inicia sesión en la aplicación con esa cuenta. Así, los modelos que entrenes y las predicciones quedarán asociados al mismo usuario. Las credenciales se crean localmente y nunca se guardan en el repositorio.
 
-Authenticated users can upload validated AeroDK supervised-learning CSV files through `/api/v1/datasets/`. Uploads are capped at 5 MiB and 50,000 rows, are scoped to their owner, and are stored outside any public media route. Compose persists them in the `dataset_uploads` volume. The accepted schema and validation rules are documented in [docs/api/datasets.md](docs/api/datasets.md). `docker compose down -v` removes uploaded files along with the database volume.
+## Preparar y usar la demostración
 
-## ML data preparation
+### 1. Genera el dataset y encola el entrenamiento de aula
 
-The independent NumPy package under `ml/src/aerodecay/data/` loads the same supervised CSV contract, groups train/validation/test splits by satellite, and fits feature scaling from training rows only. Setup, usage, ablation, and scientific limits are documented in [docs/machine-learning/data-preparation.md](docs/machine-learning/data-preparation.md).
+Reemplaza `TU_USUARIO` por el usuario superadministrador creado en el paso anterior:
 
-The hand-built NumPy MLP regressor provides a seeded 10→32→16→1 forward pass and manual MSE backpropagation. See [docs/machine-learning/mlp.md](docs/machine-learning/mlp.md) for its API and scope.
+```bash
+./scripts/classroom-demo.sh --username TU_USUARIO
+```
 
-Mini-batch optimization, validation-based early stopping, and safe model-parameter checkpoints are documented in [docs/machine-learning/training.md](docs/machine-learning/training.md).
+El comando crea una muestra sintética determinista con 24 perfiles de satélite y 4.320 registros, y encola el entrenamiento. Tiene hasta 120 épocas y puede detenerse antes si la validación deja de mejorar. También puedes ejecutar el comando directamente si los servicios ya están activos:
 
-Test-set MAE, RMSE, R², residual summaries by satellite, persistence and linear baselines, and SVG diagnostic plots are covered in [docs/machine-learning/evaluation.md](docs/machine-learning/evaluation.md).
+```bash
+docker compose exec backend python manage.py start_classroom_demo --username TU_USUARIO
+```
 
-The `aerodecay.experiments` package runs reproducible full-feature and orbital-only ablations, records dataset identity and configuration, and can persist best-epoch artifacts. See [docs/machine-learning/experiments.md](docs/machine-learning/experiments.md).
+### 2. Sigue el entrenamiento
 
-Successful account, dataset, prediction, and training actions are recorded in a read-only audit event stream. See [docs/security/authentication.md](docs/security/authentication.md) for its scope and data-retention limits.
+Abre [http://localhost:3000/model-lab](http://localhost:3000/model-lab). La pantalla se actualiza mientras el worker entrena. Cuando la corrida termina, muestra el observatorio completo: arquitectura, época seleccionada, pérdida, gradiente, tiempos y métricas.
 
-Trained model versions can be registered with private artifacts, dataset lineage, metrics, and controlled activation. The authenticated read API is documented in [docs/api/models.md](docs/api/models.md).
+El perfil de aula usa una red densa `10 → 64 → 64 → 32 → 16 → 1`, Adam, regularización L2, recorte del gradiente y parada temprana. Las particiones respetan el orden temporal y purgan observaciones cuyo horizonte cruza el límite entre particiones. Las métricas de prueba se comparan con una referencia que predice Δa = 0; un skill negativo indica que la red no superó esa referencia.
 
-Asynchronous, resource-limited training jobs run through Celery and Redis, with the Django API handling authorization and lifecycle state. See [docs/api/training-jobs.md](docs/api/training-jobs.md).
+También puedes elegir un dataset validado en **Entrenamiento** y presionar **Entrenar con este dataset** para comenzar otra corrida desde la interfaz.
 
-Authenticated inference runs active owned MLP versions using their saved training scaler, validates artifact integrity, and stores private prediction history. See [docs/api/predictions.md](docs/api/predictions.md).
+### 3. Calcula una predicción
 
-Staff can bulk-import historical 2-line or 3-line TLE text catalogs with the `import_tle` management command. It validates raw records, resolves satellites by NORAD catalog number, reports malformed and unknown records, and skips duplicate epochs. See [docs/api/orbital-data.md](docs/api/orbital-data.md) for a dry-run example and source provenance guidance.
+Abre [http://localhost:3000/predictions](http://localhost:3000/predictions):
 
-Staff can also import observed daily F10.7 and Ap averages from CelesTrak Space Weather CSV files with the `import_space_weather` command. It skips predicted, interpolated, or incomplete rows and preserves fractional Ap averages. See [docs/api/space-weather.md](docs/api/space-weather.md) for source semantics and a dry-run example.
+1. Selecciona el dataset y la versión del modelo que quieras usar.
+2. Abre **Ver o cambiar los valores de ejemplo** y revisa las variables de entrada.
+3. Presiona **Calcular predicción**.
+4. Consulta Δa, la trayectoria simulada, la altitud, la velocidad, las coordenadas, el período orbital y las tablas de referencia.
 
-The independent ML package joins stored orbital and lagged daily weather records into the supervised dataset contract. `build_supervised_rows()` creates a target at the selected horizon from a nearby TLE or bounded interpolation between bracketing TLEs; it reports interpolated labels and missing joins. See [docs/machine-learning/data-preparation.md](docs/machine-learning/data-preparation.md) for the time-lag and target-label policies and [the public cohort workflow](docs/machine-learning/public-data-cohort.md) for a repeatable 20-satellite historical data fetch.
+La trayectoria aparece después de ejecutar el cálculo. Los elementos que no predice la RNA se derivan de las entradas mediante una aproximación de dos cuerpos; no son salidas independientes del modelo.
 
-ML evaluation supports both satellite-held-out splits and chronological splits that purge target windows crossing time boundaries. The chronological utility is documented in [the data preparation guide](docs/machine-learning/data-preparation.md); current queued training continues to use satellite-held-out splits.
+## Comandos útiles
+
+```bash
+# Ver el estado de los servicios
+docker compose ps
+
+# Seguir los registros del worker de entrenamiento
+docker compose logs -f worker
+
+# Seguir los registros de la API
+docker compose logs -f backend
+
+# Detener los servicios y conservar la base de datos
+docker compose down
+
+# Detener los servicios y borrar también la base de datos y archivos cargados
+docker compose down -v
+```
+
+`docker compose down -v` elimina los datos locales de PostgreSQL, los datasets cargados y los archivos de modelos guardados en volúmenes. Úsalo solo si quieres reiniciar el entorno desde cero.
+
+## Componentes del proyecto
+
+| Ruta | Función |
+| --- | --- |
+| `frontend/` | Interfaz Next.js: inicio, entrenamiento y predicción. |
+| `backend/` | API Django REST, autenticación, datasets, trabajos y modelos registrados. |
+| `ml/` | Preparación de datos, red neuronal NumPy y evaluación. |
+| `scripts/classroom-demo.sh` | Inicia Compose y prepara la demostración local. |
+| `postman/specs/aerodk-ai.openapi.yaml` | Contrato versionado de la API. |
+| `docs/` | Guías técnicas, científicas, de seguridad y arquitectura. |
+
+## Datos y límites científicos
+
+El dataset incluido es sintético. Deriva el movimiento medio de la altitud con la ley de Kepler y usa una aproximación de primer orden para el arrastre atmosférico. Sus métricas sirven para estudiar el flujo de aprendizaje y la evaluación temporal; no prueban el desempeño con órbitas observadas.
+
+La visualización representa una órbita simplificada, no integra perturbaciones de alta fidelidad ni sustituye un propagador orbital. El resultado del modelo es el cambio estimado del semieje mayor para el horizonte del dataset.
+
+Para preparar cohortes con registros orbitales y clima espacial observados, consulta [preparación de datos](docs/machine-learning/data-preparation.md), [flujo de cohortes públicas](docs/machine-learning/public-data-cohort.md), la guía de [datos orbitales](docs/api/orbital-data.md) y la de [clima espacial](docs/api/space-weather.md). El contrato HTTP está en [OpenAPI](postman/specs/aerodk-ai.openapi.yaml), y las decisiones de arquitectura en [ADR](docs/architecture/decisions/README.md).
+
+## Solución de problemas
+
+- **Compose no inicia:** verifica que Docker Desktop esté abierto, ejecuta `docker compose ps` y confirma que los puertos `3000` y `8000` estén libres.
+- **No puedes iniciar entrenamiento:** confirma que entraste con el superusuario o una cuenta con rol de investigador/administrador y que el worker está saludable (`docker compose ps`).
+- **La corrida queda en cola:** revisa `docker compose logs -f worker` y `docker compose logs -f backend`.
+- **No aparece un modelo en Predicción:** espera a que el entrenamiento termine correctamente y actualiza la página.
+- **La predicción no muestra la trayectoria:** completa las variables y presiona **Calcular predicción**.
+
+## Desarrollo y pruebas
+
+Las guías específicas están en [`frontend/README.md`](frontend/README.md), [`docs/machine-learning/`](docs/machine-learning/) y [`docs/api/`](docs/api/). Para ejecutar la suite de backend desde Compose:
+
+```bash
+docker compose exec backend python manage.py test
+```
+
+Para revisar el contrato de Compose:
+
+```bash
+docker compose config --quiet
+```
