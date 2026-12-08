@@ -1,4 +1,4 @@
-Django==5.2.19
+Django==6.1.4
 djangorestframework
 djangorestframework-simplejwt
 django-environ
